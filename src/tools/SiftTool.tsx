@@ -4,7 +4,6 @@ import { formatBytes } from './chop';
 import {
   DEFAULTS,
   formatDuration,
-  SIFT_VERSION,
   siftErrorMessage,
   SiftFailure,
   variantLabel,
@@ -188,10 +187,6 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   return (
     <div className="chop-scroll" lang={lang}>
       <div className="chop">
-        <div className="chop-head">
-          <span className="chop-badge">{SIFT_VERSION}</span>
-        </div>
-
         {status === 'failed' && (
           <div className="chop-runtime is-failed" role="alert">
             <span className="chop-dot" aria-hidden />

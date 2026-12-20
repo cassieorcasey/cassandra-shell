@@ -142,17 +142,17 @@ test('workspaceFolders and itemsForFolder separate 3 Python tools from Model Too
   });
 });
 
-test('Media Tools subfolder nests inside Python Tools and holds Chop', () => {
+test('Media Tools subfolder nests inside Python Tools and holds Chop and Sift', () => {
   expect(subfolders.map((s) => s.id)).toEqual(['media']);
   expect(subfolderById('media')).toEqual({
     id: 'media',
     name: 'Media Tools',
-    tagline: 'Resize, stamp, and turn images into WebP.',
+    tagline: 'Resize images, stamp them, and save clips.',
     parent: 'tools',
   });
   expect(subfoldersForFolder('tools').map((s) => s.id)).toEqual(['media']);
   expect(subfoldersForFolder('models')).toEqual([]);
-  expect(itemsForSubfolder('media').map((r) => r.id)).toEqual(['chop']);
+  expect(itemsForSubfolder('media').map((r) => r.id)).toEqual(['chop', 'sift']);
   expect(entriesForFolder('tools').map((e) => (e.kind === 'app' ? e.item.id : `sub:${e.folder.id}`))).toEqual([
     'localkey',
     'calculator',
@@ -168,6 +168,15 @@ test('Media Tools subfolder nests inside Python Tools and holds Chop', () => {
     subfolder: 'media',
     size: { w: 540, h: 720 },
   });
+  expect(runnableById('sift')).toEqual({
+    id: 'sift',
+    name: 'Sift',
+    version: 'Basalt 1.0',
+    tagline: 'Save a public TikTok as MP4 or MP3.',
+    folder: 'tools',
+    subfolder: 'media',
+    size: { w: 520, h: 700 },
+  });
 });
 
 test('each tool and catalog project carries its official named version', () => {
@@ -176,6 +185,7 @@ test('each tool and catalog project carries its official named version', () => {
     ['calculator', 'Sigma 0.1.0'],
     ['ideavault', 'Neuron 1.5'],
     ['chop', 'Slice 0.2.5'],
+    ['sift', 'Basalt 1.0'],
     ['vertex', 'Vector 0.1.0'],
   ]);
   expect(projects.map((p) => [p.id, p.version])).toEqual([

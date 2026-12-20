@@ -80,7 +80,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     subfolders: {
       media: {
         name: 'Media Tools',
-        tagline: 'Resize, watermark, and save images as WebP.',
+        tagline: 'Resize images, watermark them, and save TikTok clips.',
       },
     },
     runnableTaglines: {
@@ -88,6 +88,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       calculator: 'Scientific calculator powered by Python.',
       ideavault: 'Jot ideas fast and turn them into Markdown.',
       chop: 'Resize images, add a watermark, save as WebP.',
+      sift: 'Save a public TikTok as MP4 or MP3.',
       vertex: 'Test ticket prices and overbooking risk.',
     },
     pillars: {
@@ -193,7 +194,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     subfolders: {
       media: {
         name: 'Alat Media',
-        tagline: 'Ubah ukuran, beri tanda air, dan simpan ke WebP.',
+        tagline: 'Ubah ukuran gambar, beri tanda air, dan simpan klip TikTok.',
       },
     },
     runnableTaglines: {
@@ -201,6 +202,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       calculator: 'Kalkulator ilmiah berbasis Python.',
       ideavault: 'Catat ide cepat lalu ubah jadi Markdown.',
       chop: 'Kecilkan gambar, beri tanda air, simpan ke WebP.',
+      sift: 'Simpan TikTok publik sebagai MP4 atau MP3.',
       vertex: 'Simulasi harga tiket dan risiko overbooking.',
     },
     pillars: {

@@ -19,13 +19,13 @@ export const subfolders: readonly Subfolder[] = [
   {
     id: 'media',
     name: 'Media Tools',
-    tagline: 'Resize, stamp, and turn images into WebP.',
+    tagline: 'Resize images, stamp them, and save clips.',
     parent: 'tools',
   },
 ];
 
 export interface Runnable {
-  id: 'localkey' | 'calculator' | 'ideavault' | 'vertex' | 'chop';
+  id: 'localkey' | 'calculator' | 'ideavault' | 'vertex' | 'chop' | 'sift';
   name: string;
   version: string;
   tagline: string;
@@ -69,6 +69,15 @@ export const runnables: readonly Runnable[] = [
     folder: 'tools',
     subfolder: 'media',
     size: { w: 540, h: 720 },
+  },
+  {
+    id: 'sift',
+    name: 'Sift',
+    version: 'Basalt 1.0',
+    tagline: 'Save a public TikTok as MP4 or MP3.',
+    folder: 'tools',
+    subfolder: 'media',
+    size: { w: 520, h: 700 },
   },
   {
     id: 'vertex',

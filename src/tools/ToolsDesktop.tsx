@@ -51,6 +51,7 @@ import { FolderIcon } from './WorkspaceFolderFace';
 
 const LazyCalculatorTool = lazy(() => import('./CalculatorTool').then((m) => ({ default: m.CalculatorTool })));
 const LazyChopTool = lazy(() => import('./ChopTool').then((m) => ({ default: m.ChopTool })));
+const LazySiftTool = lazy(() => import('./SiftTool').then((m) => ({ default: m.SiftTool })));
 const LazyIdeaVaultTool = lazy(() => import('./IdeaVaultTool').then((m) => ({ default: m.IdeaVaultTool })));
 const LazyLocalKeyTool = lazy(() => import('./LocalKeyTool').then((m) => ({ default: m.LocalKeyTool })));
 const LazyVertexTool = lazy(() => import('./VertexTool').then((m) => ({ default: m.VertexTool })));
@@ -819,7 +820,7 @@ function ToolWindowFor({
       workerStatus={runtime.status}
       onRetryWorker={runtime.retry}
       {...common}
-      focusClose={tool.id === 'localkey' || tool.id === 'chop'}
+      focusClose={tool.id === 'localkey' || tool.id === 'chop' || tool.id === 'sift'}
     >
       <Suspense fallback={<div className="tw-loading">{labCopy.window.loading(tool.name)}</div>}>
         {tool.id === 'calculator' ? (
@@ -828,6 +829,8 @@ function ToolWindowFor({
           <LazyIdeaVaultTool key={instanceKey} lang={lang} inactive={inactive || inert || closing || minimized} />
         ) : tool.id === 'chop' ? (
           <LazyChopTool key={instanceKey} lang={lang} />
+        ) : tool.id === 'sift' ? (
+          <LazySiftTool key={instanceKey} lang={lang} />
         ) : tool.id === 'vertex' ? (
           <LazyVertexTool key={instanceKey} lang={lang} presetId={presetId} />
         ) : (

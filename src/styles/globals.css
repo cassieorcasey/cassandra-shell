@@ -240,7 +240,8 @@ button {
 .app-tile[data-app='ideavault'],
 .app-tile[data-app='vertex'],
 .app-tile[data-app='media'],
-.app-tile[data-app='chop'] {
+.app-tile[data-app='chop'],
+.app-tile[data-app='sift'] {
   --mark: 0.72;
   --tile-tint: rgba(214, 228, 242, 0.7);
   --tile-glow: rgba(214, 228, 242, 0.45);

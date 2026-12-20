@@ -313,6 +313,9 @@
   animation-duration: 480ms;
 }
 /* Projects: jendela sedikit naik, dua bilah atas terangkat bergiliran */
+.glyph[data-glyph='sift'].is-poked .glyph-move {
+  animation-name: glyph-lift;
+}
 .glyph[data-glyph='projects'].is-poked .glyph-move {
   animation-name: glyph-lift;
 }
@@ -4035,20 +4038,20 @@
 }
 
 /* ============ Chop ([data-win="chop"]): palet Mist + aksen stempel vermilion ============ */
-[data-win='chop'] {
+:is([data-win='chop'], [data-win='sift']) {
   --chop-accent: light-dark(#b85346, #e58376);
   --chop-accent-soft: light-dark(rgba(184, 83, 70, 0.12), rgba(229, 131, 118, 0.18));
   --chop-accent-border: light-dark(rgba(184, 83, 70, 0.3), rgba(229, 131, 118, 0.34));
   --chop-accent-ink: light-dark(#8b352a, #f8b8af);
 }
-[data-win='chop'] .chop-scroll {
+:is([data-win='chop'], [data-win='sift']) .chop-scroll {
   position: absolute;
   inset: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0 16px 16px;
 }
-[data-win='chop'] .chop {
+:is([data-win='chop'], [data-win='sift']) .chop {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -4060,14 +4063,14 @@
   color: var(--ink);
   font: 500 13.5px/1.45 var(--font-body);
 }
-[data-win='chop'] .chop-head {
+:is([data-win='chop'], [data-win='sift']) .chop-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
 }
-[data-win='chop'] .chop-badge {
+:is([data-win='chop'], [data-win='sift']) .chop-badge {
   display: inline-flex;
   align-items: center;
   padding: 3px 10px;
@@ -4078,7 +4081,7 @@
   font: 700 11px/1.3 var(--font-mono);
   letter-spacing: 0.06em;
 }
-[data-win='chop'] .chop-runtime {
+:is([data-win='chop'], [data-win='sift']) .chop-runtime {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -4086,23 +4089,23 @@
   font-size: 12.5px;
   color: var(--ink-2);
 }
-[data-win='chop'] .chop-dot {
+:is([data-win='chop'], [data-win='sift']) .chop-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--mist-3);
 }
-[data-win='chop'] .chop-runtime.is-loading .chop-dot {
+:is([data-win='chop'], [data-win='sift']) .chop-runtime.is-loading .chop-dot {
   background: var(--chop-accent);
   animation: frame-breathe 1.3s ease-in-out infinite;
 }
-[data-win='chop'] .chop-runtime.is-ready .chop-dot {
+:is([data-win='chop'], [data-win='sift']) .chop-runtime.is-ready .chop-dot {
   background: var(--signal, #2e9e68);
 }
-[data-win='chop'] .chop-runtime.is-failed .chop-dot {
+:is([data-win='chop'], [data-win='sift']) .chop-runtime.is-failed .chop-dot {
   background: var(--chop-accent);
 }
-[data-win='chop'] .chop-retry {
+:is([data-win='chop'], [data-win='sift']) .chop-retry {
   padding: 2px 10px;
   border-radius: 999px;
   border: 1px solid var(--chop-accent-border);
@@ -4111,7 +4114,7 @@
   font: 700 12px var(--font-body);
   cursor: pointer;
 }
-[data-win='chop'] .chop-drop {
+:is([data-win='chop'], [data-win='sift']) .chop-drop {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -4121,33 +4124,33 @@
   border: 1.5px dashed var(--mist-3);
   transition: border-color 160ms ease, background-color 160ms ease;
 }
-[data-win='chop'] .chop-drop.is-dragover {
+:is([data-win='chop'], [data-win='sift']) .chop-drop.is-dragover {
   border-color: var(--chop-accent);
   background: var(--chop-accent-soft);
 }
-[data-win='chop'] .chop-drop.is-busy {
+:is([data-win='chop'], [data-win='sift']) .chop-drop.is-busy {
   opacity: 0.72;
 }
-[data-win='chop'] .chop-drop-copy {
+:is([data-win='chop'], [data-win='sift']) .chop-drop-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-[data-win='chop'] .chop-drop-copy strong {
+:is([data-win='chop'], [data-win='sift']) .chop-drop-copy strong {
   font-size: 14px;
   color: var(--ink);
 }
-[data-win='chop'] .chop-drop-copy span {
+:is([data-win='chop'], [data-win='sift']) .chop-drop-copy span {
   font-size: 12.5px;
   color: var(--ink-2);
 }
-[data-win='chop'] .chop-drop-actions {
+:is([data-win='chop'], [data-win='sift']) .chop-drop-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-[data-win='chop'] .chop-btn {
+:is([data-win='chop'], [data-win='sift']) .chop-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4162,34 +4165,34 @@
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
 }
-[data-win='chop'] .chop-btn:hover:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-btn:hover:not(:disabled) {
   background: var(--mist-2);
 }
-[data-win='chop'] .chop-btn:active:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-btn:active:not(:disabled) {
   transform: scale(0.97);
 }
-[data-win='chop'] .chop-btn:disabled {
+:is([data-win='chop'], [data-win='sift']) .chop-btn:disabled {
   opacity: 0.52;
   cursor: default;
 }
-[data-win='chop'] .chop-btn.is-ghost {
+:is([data-win='chop'], [data-win='sift']) .chop-btn.is-ghost {
   background: transparent;
 }
-[data-win='chop'] .chop-btn.is-accent {
+:is([data-win='chop'], [data-win='sift']) .chop-btn.is-accent {
   background: var(--chop-accent-soft);
   border-color: var(--chop-accent-border);
   color: var(--chop-accent-ink);
 }
-[data-win='chop'] .chop-btn.is-accent:hover:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-btn.is-accent:hover:not(:disabled) {
   background: var(--chop-accent);
   color: #fff;
 }
-[data-win='chop'] .chop-note {
+:is([data-win='chop'], [data-win='sift']) .chop-note {
   margin: 0;
   font-size: 12px;
   color: var(--chop-accent-ink);
 }
-[data-win='chop'] .chop-panel {
+:is([data-win='chop'], [data-win='sift']) .chop-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -4198,31 +4201,31 @@
   background: var(--surface);
   border: 1px solid var(--card-border);
 }
-[data-win='chop'] .chop-field,
-[data-win='chop'] .chop-sub-field {
+:is([data-win='chop'], [data-win='sift']) .chop-field,
+:is([data-win='chop'], [data-win='sift']) .chop-sub-field {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-[data-win='chop'] .chop-sub-field {
+:is([data-win='chop'], [data-win='sift']) .chop-sub-field {
   padding-top: 4px;
 }
-[data-win='chop'] .chop-row {
+:is([data-win='chop'], [data-win='sift']) .chop-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-[data-win='chop'] .chop-label {
+:is([data-win='chop'], [data-win='sift']) .chop-label {
   font-weight: 700;
   font-size: 13px;
   color: var(--ink);
 }
-[data-win='chop'] .chop-val {
+:is([data-win='chop'], [data-win='sift']) .chop-val {
   font: 700 13px var(--font-mono);
   color: var(--ink);
 }
-[data-win='chop'] .chop-num {
+:is([data-win='chop'], [data-win='sift']) .chop-num {
   width: 86px;
   height: 32px;
   padding: 0 10px;
@@ -4233,12 +4236,12 @@
   font: 700 13.5px var(--font-mono);
   text-align: center;
 }
-[data-win='chop'] .chop-presets {
+:is([data-win='chop'], [data-win='sift']) .chop-presets {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-[data-win='chop'] .chop-pill {
+:is([data-win='chop'], [data-win='sift']) .chop-pill {
   height: 28px;
   padding: 0 11px;
   border-radius: 999px;
@@ -4249,12 +4252,12 @@
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
-[data-win='chop'] .chop-pill[aria-pressed='true'] {
+:is([data-win='chop'], [data-win='sift']) .chop-pill[aria-pressed='true'] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--surface);
 }
-[data-win='chop'] .chop-range {
+:is([data-win='chop'], [data-win='sift']) .chop-range {
   width: 100%;
   height: 22px;
   margin: 0;
@@ -4262,22 +4265,22 @@
   appearance: none;
   cursor: pointer;
 }
-[data-win='chop'] .chop-range::-webkit-slider-runnable-track {
+:is([data-win='chop'], [data-win='sift']) .chop-range::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 999px;
   background: linear-gradient(to right, var(--ink) 0%, var(--ink) var(--fill, 50%), var(--mist-2) var(--fill, 50%), var(--mist-2) 100%);
 }
-[data-win='chop'] .chop-range::-moz-range-track {
+:is([data-win='chop'], [data-win='sift']) .chop-range::-moz-range-track {
   height: 6px;
   border-radius: 999px;
   background: var(--mist-2);
 }
-[data-win='chop'] .chop-range::-moz-range-progress {
+:is([data-win='chop'], [data-win='sift']) .chop-range::-moz-range-progress {
   height: 6px;
   border-radius: 999px;
   background: var(--ink);
 }
-[data-win='chop'] .chop-range::-webkit-slider-thumb {
+:is([data-win='chop'], [data-win='sift']) .chop-range::-webkit-slider-thumb {
   appearance: none;
   width: 18px;
   height: 18px;
@@ -4287,7 +4290,7 @@
   border: 2px solid var(--ink);
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
 }
-[data-win='chop'] .chop-range::-moz-range-thumb {
+:is([data-win='chop'], [data-win='sift']) .chop-range::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -4295,7 +4298,7 @@
   border: 2px solid var(--ink);
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
 }
-[data-win='chop'] .chop-seg {
+:is([data-win='chop'], [data-win='sift']) .chop-seg {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -4303,7 +4306,7 @@
   border: 1px solid var(--card-border);
   background: var(--mist-1);
 }
-[data-win='chop'] .chop-seg button {
+:is([data-win='chop'], [data-win='sift']) .chop-seg button {
   min-width: 48px;
   height: 26px;
   padding: 0 10px;
@@ -4315,11 +4318,11 @@
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }
-[data-win='chop'] .chop-seg button[aria-pressed='true'] {
+:is([data-win='chop'], [data-win='sift']) .chop-seg button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--surface);
 }
-[data-win='chop'] .chop-text {
+:is([data-win='chop'], [data-win='sift']) .chop-text {
   width: 100%;
   min-height: 54px;
   padding: 8px 12px;
@@ -4330,13 +4333,13 @@
   font: 500 13.5px/1.4 var(--font-body);
   resize: vertical;
 }
-[data-win='chop'] .chop-wm-png {
+:is([data-win='chop'], [data-win='sift']) .chop-wm-png {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
-[data-win='chop'] .chop-wm-name {
+:is([data-win='chop'], [data-win='sift']) .chop-wm-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -4345,7 +4348,7 @@
   font: 500 12.5px var(--font-mono);
   color: var(--ink-2);
 }
-[data-win='chop'] .chop-err {
+:is([data-win='chop'], [data-win='sift']) .chop-err {
   margin: 0;
   padding: 8px 12px;
   border-radius: 12px;
@@ -4355,12 +4358,12 @@
   font-size: 12.5px;
   font-weight: 600;
 }
-[data-win='chop'] .chop-actions {
+:is([data-win='chop'], [data-win='sift']) .chop-actions {
   display: flex;
   align-items: stretch;
   gap: 8px;
 }
-[data-win='chop'] .chop-go {
+:is([data-win='chop'], [data-win='sift']) .chop-go {
   flex: 1;
   min-width: 0;
   height: 44px;
@@ -4372,17 +4375,17 @@
   cursor: pointer;
   transition: opacity 160ms ease, transform 140ms ease;
 }
-[data-win='chop'] .chop-go:hover:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-go:hover:not(:disabled) {
   opacity: 0.92;
 }
-[data-win='chop'] .chop-go:active:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-go:active:not(:disabled) {
   transform: scale(0.99);
 }
-[data-win='chop'] .chop-go:disabled {
+:is([data-win='chop'], [data-win='sift']) .chop-go:disabled {
   opacity: 0.45;
   cursor: default;
 }
-[data-win='chop'] .chop-dry {
+:is([data-win='chop'], [data-win='sift']) .chop-dry {
   flex: none;
   height: 44px;
   padding: 0 16px;
@@ -4394,31 +4397,31 @@
   cursor: pointer;
   transition: background-color 150ms ease, transform 140ms ease;
 }
-[data-win='chop'] .chop-dry:hover:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-dry:hover:not(:disabled) {
   background: var(--mist-2);
 }
-[data-win='chop'] .chop-dry:active:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-dry:active:not(:disabled) {
   transform: scale(0.98);
 }
-[data-win='chop'] .chop-dry:disabled {
+:is([data-win='chop'], [data-win='sift']) .chop-dry:disabled {
   opacity: 0.45;
   cursor: default;
 }
-[data-win='chop'] .chop-progress {
+:is([data-win='chop'], [data-win='sift']) .chop-progress {
   width: 100%;
   height: 6px;
   border-radius: 999px;
   background: var(--mist-2);
   overflow: hidden;
 }
-[data-win='chop'] .chop-progress span {
+:is([data-win='chop'], [data-win='sift']) .chop-progress span {
   display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--chop-accent);
   transition: width 180ms ease;
 }
-[data-win='chop'] .chop-summary {
+:is([data-win='chop'], [data-win='sift']) .chop-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4429,7 +4432,7 @@
   background: var(--mist-1);
   border: 1px solid var(--card-border);
 }
-[data-win='chop'] .chop-summary-meta {
+:is([data-win='chop'], [data-win='sift']) .chop-summary-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -4437,22 +4440,22 @@
   font-size: 12.5px;
   color: var(--ink-2);
 }
-[data-win='chop'] .chop-summary-meta strong {
+:is([data-win='chop'], [data-win='sift']) .chop-summary-meta strong {
   color: var(--ink);
 }
-[data-win='chop'] .chop-savings {
+:is([data-win='chop'], [data-win='sift']) .chop-savings {
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--mist-2);
   color: var(--ink);
   font: 700 11.5px var(--font-mono);
 }
-[data-win='chop'] .chop-savings.is-saved {
+:is([data-win='chop'], [data-win='sift']) .chop-savings.is-saved {
   background: var(--chop-accent-soft);
   border: 1px solid var(--chop-accent-border);
   color: var(--chop-accent-ink);
 }
-[data-win='chop'] .chop-list {
+:is([data-win='chop'], [data-win='sift']) .chop-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -4460,7 +4463,7 @@
   flex-direction: column;
   gap: 8px;
 }
-[data-win='chop'] .chop-item {
+:is([data-win='chop'], [data-win='sift']) .chop-item {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -4470,10 +4473,10 @@
   border: 1px solid var(--card-border);
   min-width: 0;
 }
-[data-win='chop'] .chop-item.is-error {
+:is([data-win='chop'], [data-win='sift']) .chop-item.is-error {
   border-color: var(--chop-accent-border);
 }
-[data-win='chop'] .chop-thumb {
+:is([data-win='chop'], [data-win='sift']) .chop-thumb {
   flex: none;
   width: 44px;
   height: 44px;
@@ -4484,24 +4487,24 @@
   background: var(--mist-1);
   border: 1px solid var(--card-border);
 }
-[data-win='chop'] .chop-thumb img {
+:is([data-win='chop'], [data-win='sift']) .chop-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
-[data-win='chop'] .chop-thumb-ext {
+:is([data-win='chop'], [data-win='sift']) .chop-thumb-ext {
   font: 700 10px var(--font-mono);
   color: var(--ink-2);
 }
-[data-win='chop'] .chop-item-body {
+:is([data-win='chop'], [data-win='sift']) .chop-item-body {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-[data-win='chop'] .chop-item-name {
+:is([data-win='chop'], [data-win='sift']) .chop-item-name {
   font-weight: 700;
   font-size: 13px;
   color: var(--ink);
@@ -4509,7 +4512,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-win='chop'] .chop-item-meta {
+:is([data-win='chop'], [data-win='sift']) .chop-item-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -4517,7 +4520,7 @@
   font: 500 11.5px var(--font-mono);
   color: var(--ink-2);
 }
-[data-win='chop'] .chop-delta {
+:is([data-win='chop'], [data-win='sift']) .chop-delta {
   font-style: normal;
   font-weight: 700;
   padding: 1px 6px;
@@ -4525,19 +4528,19 @@
   background: var(--mist-2);
   color: var(--ink);
 }
-[data-win='chop'] .chop-delta.is-saved {
+:is([data-win='chop'], [data-win='sift']) .chop-delta.is-saved {
   background: var(--chop-accent-soft);
   color: var(--chop-accent-ink);
 }
-[data-win='chop'] .chop-item-err {
+:is([data-win='chop'], [data-win='sift']) .chop-item-err {
   font-size: 12px;
   color: var(--chop-accent-ink);
   word-break: break-word;
 }
-[data-win='chop'] .chop-item-actions {
+:is([data-win='chop'], [data-win='sift']) .chop-item-actions {
   flex: none;
 }
-[data-win='chop'] .chop-save {
+:is([data-win='chop'], [data-win='sift']) .chop-save {
   height: 30px;
   padding: 0 12px;
   border-radius: 999px;
@@ -4548,13 +4551,13 @@
   cursor: pointer;
   transition: background-color 150ms ease, transform 140ms ease;
 }
-[data-win='chop'] .chop-save:hover {
+:is([data-win='chop'], [data-win='sift']) .chop-save:hover {
   background: var(--mist-2);
 }
-[data-win='chop'] .chop-save:active {
+:is([data-win='chop'], [data-win='sift']) .chop-save:active {
   transform: scale(0.96);
 }
-[data-win='chop'] .chop-icon-btn {
+:is([data-win='chop'], [data-win='sift']) .chop-icon-btn {
   display: grid;
   place-items: center;
   width: 28px;
@@ -4567,119 +4570,119 @@
   font: 700 15px/1 var(--font-body);
   cursor: pointer;
 }
-[data-win='chop'] .chop-icon-btn:hover:not(:disabled) {
+:is([data-win='chop'], [data-win='sift']) .chop-icon-btn:hover:not(:disabled) {
   background: var(--mist-2);
   color: var(--ink);
 }
-[data-win='chop'] .chop-btn:focus-visible,
-[data-win='chop'] .chop-pill:focus-visible,
-[data-win='chop'] .chop-seg button:focus-visible,
-[data-win='chop'] .chop-go:focus-visible,
-[data-win='chop'] .chop-dry:focus-visible,
-[data-win='chop'] .chop-save:focus-visible,
-[data-win='chop'] .chop-icon-btn:focus-visible,
-[data-win='chop'] .chop-retry:focus-visible,
-[data-win='chop'] .chop-num:focus-visible,
-[data-win='chop'] .chop-text:focus-visible {
+:is([data-win='chop'], [data-win='sift']) .chop-btn:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-pill:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-seg button:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-go:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-dry:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-save:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-icon-btn:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-retry:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-num:focus-visible,
+:is([data-win='chop'], [data-win='sift']) .chop-text:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
 @media (max-width: 480px) {
-  [data-win='chop'] .chop-scroll {
+  :is([data-win='chop'], [data-win='sift']) .chop-scroll {
     padding: 0 10px 12px;
   }
-  [data-win='chop'] .chop {
+  :is([data-win='chop'], [data-win='sift']) .chop {
     padding: 12px 12px 14px;
   }
-  [data-win='chop'] .chop-panel,
-  [data-win='chop'] .chop-drop {
+  :is([data-win='chop'], [data-win='sift']) .chop-panel,
+  :is([data-win='chop'], [data-win='sift']) .chop-drop {
     padding: 12px;
   }
-  [data-win='chop'] .chop-wm-png {
+  :is([data-win='chop'], [data-win='sift']) .chop-wm-png {
     flex-wrap: wrap;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-win='chop'] .chop-runtime.is-loading .chop-dot {
+  :is([data-win='chop'], [data-win='sift']) .chop-runtime.is-loading .chop-dot {
     animation: none;
   }
-  [data-win='chop'] .chop-drop,
-  [data-win='chop'] .chop-btn,
-  [data-win='chop'] .chop-pill,
-  [data-win='chop'] .chop-seg button,
-  [data-win='chop'] .chop-go,
-  [data-win='chop'] .chop-dry,
-  [data-win='chop'] .chop-progress span,
-  [data-win='chop'] .chop-save {
+  :is([data-win='chop'], [data-win='sift']) .chop-drop,
+  :is([data-win='chop'], [data-win='sift']) .chop-btn,
+  :is([data-win='chop'], [data-win='sift']) .chop-pill,
+  :is([data-win='chop'], [data-win='sift']) .chop-seg button,
+  :is([data-win='chop'], [data-win='sift']) .chop-go,
+  :is([data-win='chop'], [data-win='sift']) .chop-dry,
+  :is([data-win='chop'], [data-win='sift']) .chop-progress span,
+  :is([data-win='chop'], [data-win='sift']) .chop-save {
     transition: none;
   }
-  [data-win='chop'] .chop-btn:active:not(:disabled),
-  [data-win='chop'] .chop-go:active:not(:disabled),
-  [data-win='chop'] .chop-dry:active:not(:disabled),
-  [data-win='chop'] .chop-save:active {
+  :is([data-win='chop'], [data-win='sift']) .chop-btn:active:not(:disabled),
+  :is([data-win='chop'], [data-win='sift']) .chop-go:active:not(:disabled),
+  :is([data-win='chop'], [data-win='sift']) .chop-dry:active:not(:disabled),
+  :is([data-win='chop'], [data-win='sift']) .chop-save:active {
     transform: none;
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  [data-win='chop'] .chop,
-  [data-win='chop'] .chop-drop,
-  [data-win='chop'] .chop-panel,
-  [data-win='chop'] .chop-summary,
-  [data-win='chop'] .chop-item,
-  [data-win='chop'] .chop-btn,
-  [data-win='chop'] .chop-dry {
+  :is([data-win='chop'], [data-win='sift']) .chop,
+  :is([data-win='chop'], [data-win='sift']) .chop-drop,
+  :is([data-win='chop'], [data-win='sift']) .chop-panel,
+  :is([data-win='chop'], [data-win='sift']) .chop-summary,
+  :is([data-win='chop'], [data-win='sift']) .chop-item,
+  :is([data-win='chop'], [data-win='sift']) .chop-btn,
+  :is([data-win='chop'], [data-win='sift']) .chop-dry {
     background: var(--surface);
   }
-  [data-win='chop'] .chop-go {
+  :is([data-win='chop'], [data-win='sift']) .chop-go {
     background: var(--ink);
   }
 }
 
 @media (prefers-contrast: more) {
-  [data-win='chop'] .chop,
-  [data-win='chop'] .chop-drop,
-  [data-win='chop'] .chop-panel,
-  [data-win='chop'] .chop-summary,
-  [data-win='chop'] .chop-item,
-  [data-win='chop'] .chop-btn,
-  [data-win='chop'] .chop-dry,
-  [data-win='chop'] .chop-pill,
-  [data-win='chop'] .chop-seg,
-  [data-win='chop'] .chop-num,
-  [data-win='chop'] .chop-text,
-  [data-win='chop'] .chop-save,
-  [data-win='chop'] .chop-icon-btn,
-  [data-win='chop'] .chop-badge,
-  [data-win='chop'] .chop-savings {
+  :is([data-win='chop'], [data-win='sift']) .chop,
+  :is([data-win='chop'], [data-win='sift']) .chop-drop,
+  :is([data-win='chop'], [data-win='sift']) .chop-panel,
+  :is([data-win='chop'], [data-win='sift']) .chop-summary,
+  :is([data-win='chop'], [data-win='sift']) .chop-item,
+  :is([data-win='chop'], [data-win='sift']) .chop-btn,
+  :is([data-win='chop'], [data-win='sift']) .chop-dry,
+  :is([data-win='chop'], [data-win='sift']) .chop-pill,
+  :is([data-win='chop'], [data-win='sift']) .chop-seg,
+  :is([data-win='chop'], [data-win='sift']) .chop-num,
+  :is([data-win='chop'], [data-win='sift']) .chop-text,
+  :is([data-win='chop'], [data-win='sift']) .chop-save,
+  :is([data-win='chop'], [data-win='sift']) .chop-icon-btn,
+  :is([data-win='chop'], [data-win='sift']) .chop-badge,
+  :is([data-win='chop'], [data-win='sift']) .chop-savings {
     border: 1px solid var(--ink-2);
     box-shadow: none;
   }
 }
 
 @media (forced-colors: active) {
-  [data-win='chop'] .chop,
-  [data-win='chop'] .chop-drop,
-  [data-win='chop'] .chop-panel,
-  [data-win='chop'] .chop-summary,
-  [data-win='chop'] .chop-item,
-  [data-win='chop'] .chop-btn,
-  [data-win='chop'] .chop-dry,
-  [data-win='chop'] .chop-pill,
-  [data-win='chop'] .chop-seg,
-  [data-win='chop'] .chop-num,
-  [data-win='chop'] .chop-text,
-  [data-win='chop'] .chop-save,
-  [data-win='chop'] .chop-icon-btn,
-  [data-win='chop'] .chop-badge,
-  [data-win='chop'] .chop-savings {
+  :is([data-win='chop'], [data-win='sift']) .chop,
+  :is([data-win='chop'], [data-win='sift']) .chop-drop,
+  :is([data-win='chop'], [data-win='sift']) .chop-panel,
+  :is([data-win='chop'], [data-win='sift']) .chop-summary,
+  :is([data-win='chop'], [data-win='sift']) .chop-item,
+  :is([data-win='chop'], [data-win='sift']) .chop-btn,
+  :is([data-win='chop'], [data-win='sift']) .chop-dry,
+  :is([data-win='chop'], [data-win='sift']) .chop-pill,
+  :is([data-win='chop'], [data-win='sift']) .chop-seg,
+  :is([data-win='chop'], [data-win='sift']) .chop-num,
+  :is([data-win='chop'], [data-win='sift']) .chop-text,
+  :is([data-win='chop'], [data-win='sift']) .chop-save,
+  :is([data-win='chop'], [data-win='sift']) .chop-icon-btn,
+  :is([data-win='chop'], [data-win='sift']) .chop-badge,
+  :is([data-win='chop'], [data-win='sift']) .chop-savings {
     border: 1px solid CanvasText;
   }
-  [data-win='chop'] .chop-pill[aria-pressed='true'],
-  [data-win='chop'] .chop-seg button[aria-pressed='true'],
-  [data-win='chop'] .chop-go {
+  :is([data-win='chop'], [data-win='sift']) .chop-pill[aria-pressed='true'],
+  :is([data-win='chop'], [data-win='sift']) .chop-seg button[aria-pressed='true'],
+  :is([data-win='chop'], [data-win='sift']) .chop-go {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
@@ -4880,11 +4883,11 @@
   padding: 0 16px 14px;
 }
 
-[data-win='chop'] .chop-advanced {
+:is([data-win='chop'], [data-win='sift']) .chop-advanced {
   border-top: 1px solid var(--edge);
   padding-top: 10px;
 }
-[data-win='chop'] .chop-advanced > summary {
+:is([data-win='chop'], [data-win='sift']) .chop-advanced > summary {
   list-style: none;
   cursor: pointer;
   font: 600 13px var(--font-body);
@@ -4893,19 +4896,19 @@
   align-items: center;
   justify-content: space-between;
 }
-[data-win='chop'] .chop-advanced > summary::-webkit-details-marker {
+:is([data-win='chop'], [data-win='sift']) .chop-advanced > summary::-webkit-details-marker {
   display: none;
 }
-[data-win='chop'] .chop-advanced > summary::after {
+:is([data-win='chop'], [data-win='sift']) .chop-advanced > summary::after {
   content: '▾';
   font-size: 12px;
   opacity: 0.65;
   transition: transform 180ms ease;
 }
-[data-win='chop'] .chop-advanced[open] > summary::after {
+:is([data-win='chop'], [data-win='sift']) .chop-advanced[open] > summary::after {
   transform: rotate(180deg);
 }
-[data-win='chop'] .chop-advanced-body {
+:is([data-win='chop'], [data-win='sift']) .chop-advanced-body {
   margin-top: 12px;
   display: flex;
   flex-direction: column;
@@ -5082,10 +5085,10 @@
 /* Tool interiors: LocalKey, Calculator, Chop, Vertex — clean borderless tonal cards */
 [data-win='localkey'] .lk-out,
 [data-win='localkey'] .lk-len-num,
-[data-win='chop'] .chop-drop,
-[data-win='chop'] .chop-panel,
-[data-win='chop'] .chop-summary,
-[data-win='chop'] .chop-item,
+:is([data-win='chop'], [data-win='sift']) .chop-drop,
+:is([data-win='chop'], [data-win='sift']) .chop-panel,
+:is([data-win='chop'], [data-win='sift']) .chop-summary,
+:is([data-win='chop'], [data-win='sift']) .chop-item,
 [data-win='vertex'] .vertex-kpi,
 [data-win='vertex'] .vertex-chart-card,
 [data-win='vertex'] .vertex-controls,
@@ -5144,14 +5147,14 @@
   }
 }
 [data-win='localkey'] .lk-go,
-[data-win='chop'] .chop-go,
+:is([data-win='chop'], [data-win='sift']) .chop-go,
 [data-win='vertex'] .vertex-btn.is-primary {
   background: var(--ts-primary);
   color: var(--ts-on-primary);
   border: 0;
   box-shadow: var(--ts-shadow-sm);
 }
-[data-win='chop'] .chop-advanced {
+:is([data-win='chop'], [data-win='sift']) .chop-advanced {
   border-top: 0;
   margin-top: 4px;
   padding: 10px 12px;

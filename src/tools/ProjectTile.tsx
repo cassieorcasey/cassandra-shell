@@ -89,6 +89,18 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
             </>
           }
         />
+      ) : id === 'sift' ? (
+        // Frame belakang + kartu depan berlubang panah unduh
+        <Glyph
+          kind="sift"
+          body={
+            <>
+              <rect className="glyph-back" x="4" y="4" width="17" height="17" rx="4.5" />
+              <rect x="9.5" y="9.5" width="18.5" height="18.5" rx="5" fill="currentColor" />
+            </>
+          }
+          holes={<path d="M18.75 14.4v7.3M15.4 18.7l3.35 3.4 3.35-3.4" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+        />
       ) : id === 'vertex' ? (
         // Shaded parabola + crisp curve & peak dot
         <Glyph

@@ -4334,6 +4334,48 @@
   font: 500 13.5px/1.4 var(--font-body);
   resize: vertical;
 }
+[data-win='sift'] .sift-url-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+[data-win='sift'] .sift-url-field .chop-text {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 46px 0 13px;
+  resize: none;
+}
+[data-win='sift'] .sift-paste-btn {
+  position: absolute;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+[data-win='sift'] .sift-paste-btn:hover:not(:disabled) {
+  background: var(--mist-2);
+  color: var(--ink);
+}
+[data-win='sift'] .sift-paste-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+[data-win='sift'] .sift-paste-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+[data-win='sift'] .sift-paste-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
 :is([data-win='chop'], [data-win='sift']) .chop-wm-png {
   display: flex;
   align-items: center;

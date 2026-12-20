@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { Icon } from '../components/ui/Icon';
 import type { HomeLang } from '../lib/homeCopy';
 import { formatBytes } from './chop';
 import {
@@ -216,25 +217,32 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           <label className="sr-only" htmlFor={`${uid}-url`}>
             {copy.linkLabel}
           </label>
-          <input
-            id={`${uid}-url`}
-            className="chop-text"
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            placeholder={copy.placeholder}
-            value={input}
-            disabled={running}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void run();
-            }}
-          />
-          <div className="chop-drop-actions">
-            <button type="button" className="chop-btn" disabled={running} onClick={() => void paste()} aria-label={copy.pasteAria}>
-              {copy.paste}
+          <div className="sift-url-field">
+            <input
+              id={`${uid}-url`}
+              className="chop-text"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder={copy.placeholder}
+              value={input}
+              disabled={running}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void run();
+              }}
+            />
+            <button
+              type="button"
+              className="sift-paste-btn"
+              disabled={running}
+              onClick={() => void paste()}
+              aria-label={copy.pasteAria}
+              title={copy.paste}
+            >
+              <Icon name="clipboard" size={16} />
             </button>
           </div>
         </section>

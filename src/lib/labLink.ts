@@ -16,6 +16,7 @@ const VALID_OPEN: ReadonlySet<string> = new Set<LabOpenId>([
   'calculator',
   'ideavault',
   'chop',
+  'sift',
   'vertex',
   'projects',
 ]);

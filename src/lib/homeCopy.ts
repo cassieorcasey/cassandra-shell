@@ -341,6 +341,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
         ideavault: 'Offline thought capture that turns rough fragments into Markdown and mind maps.',
         calculator: 'Scientific expression evaluator with its own Python parser and no eval().',
         chop: 'Resize images in batches, add editorial marks, and export WebP inside the browser.',
+        sift: 'Save a public TikTok as MP4 or MP3 inside the browser.',
       },
     },
     about: {
@@ -565,6 +566,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
         ideavault: 'Catatan cepat offline yang mengubah potongan ide jadi Markdown dan peta pikiran.',
         calculator: 'Kalkulator ilmiah dengan parser Python sendiri tanpa eval().',
         chop: 'Ubah ukuran banyak gambar sekaligus, beri watermark, dan ekspor WebP di browser.',
+        sift: 'Simpan TikTok publik sebagai MP4 atau MP3 di browser.',
       },
     },
     about: {

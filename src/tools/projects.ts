@@ -1,4 +1,4 @@
-export type ProjectId = 'localkey' | 'calculator' | 'ideavault' | 'chop';
+export type ProjectId = 'localkey' | 'calculator' | 'ideavault' | 'chop' | 'sift';
 export type PillarId = 'focus' | 'system' | 'math';
 
 export const PILLARS: readonly { id: PillarId; label: string }[] = [
@@ -175,6 +175,45 @@ export const projects: readonly Project[] = [
         'python3 -m pip install -r requirements.txt',
         'python3 main.py -i ./sample -o ./output --existing skip --dry-run',
         'python3 main.py -i ./sample -o ./output --watermark "Cassandra" --workers 4',
+      ].join('\n'),
+    },
+  },
+  {
+    id: 'sift',
+    name: 'Sift',
+    pillar: 'system',
+    featuredInHero: false,
+    featured: false,
+    tagline: 'Save a public TikTok as MP4 or MP3.',
+    year: '2026',
+    domain: 'Media Tool',
+    outcomeTitle: 'Save a public TikTok as MP4 or MP3, straight from the browser.',
+    summary:
+      'Validates the link, asks TikWM for the clip, and saves it as MP4 (standard, HD, or watermarked) or the original MP3 sound. Retries politely, respects rate limits, and checks the file is real media before saving.',
+    highlights: ['TikWM with retries', 'Checks the file before saving'],
+    architectureNote:
+      'Link validation, response parsing, and naming run in Python inside a dedicated Pyodide worker; the network calls and CDN download run in the page with progress, a 500 MB cap, and cancel.',
+    previewImage: null,
+    repo: 'cassieorcasey/sift',
+    branch: 'main',
+    version: 'Basalt 1.0',
+    language: 'Python 3.11+',
+    format: 'CLI + Web Tool',
+    demoUrl: null,
+    install: {
+      windows: [
+        'git clone https://github.com/cassieorcasey/sift.git',
+        'cd sift',
+        'python -m venv .venv',
+        '.\\.venv\\Scripts\\python -m pip install ".[audio]"',
+        '.\\.venv\\Scripts\\sift --web',
+      ].join('\n'),
+      unix: [
+        'git clone https://github.com/cassieorcasey/sift.git',
+        'cd sift',
+        'python3 -m venv .venv',
+        '.venv/bin/python -m pip install ".[audio]"',
+        '.venv/bin/sift --web',
       ].join('\n'),
     },
   },

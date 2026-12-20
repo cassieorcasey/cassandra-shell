@@ -1,7 +1,7 @@
 export type FolderId = 'models' | 'math' | 'notes' | 'utilities';
 export type WorkspaceFolderId = 'projects' | 'tools' | 'models';
 export type CatalogTag = 'All' | 'Models' | 'Math' | 'Systems' | 'Security';
-export type CatalogProjectId = 'localkey' | 'ideavault' | 'vertex' | 'calculator' | 'chop';
+export type CatalogProjectId = 'localkey' | 'ideavault' | 'vertex' | 'calculator' | 'chop' | 'sift';
 
 export interface PresetDef {
   id: string;
@@ -308,6 +308,22 @@ export function persistConversion(store: Storage, nextVault: Note[], nextInbox: 
       },
     ],
     repoUrl: 'https://github.com/cassieorcasey/chop',
+    featuredInStage: false,
+  },
+  {
+    id: 'sift',
+    indexNum: '06',
+    title: 'Sift',
+    tagline: 'Save a public TikTok as MP4 or MP3 without leaving the browser.',
+    summary:
+      'Validates TikTok links in Python, fetches the clip from TikWM with polite retries, and saves MP4 or the original MP3 sound after checking the file is real media.',
+    architecture: 'Pyodide Worker for link rules and parsing; page-side fetch with rate limiting, progress, and a 500 MB cap.',
+    runtime: 'Python Worker + fetch',
+    tags: ['Systems'],
+    folder: 'utilities',
+    workspaceFolder: 'tools',
+    hasLabTool: true,
+    repoUrl: 'https://github.com/cassieorcasey/sift',
     featuredInStage: false,
   },
 ];

@@ -121,6 +121,12 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         domain: 'Images',
         format: 'CLI & Web',
       },
+      sift: {
+        tagline: 'Save a public TikTok as MP4 or MP3.',
+        summary: 'Saves a public TikTok as MP4 or its original MP3 sound, right from your browser. Only the link goes to the download service.',
+        domain: 'Media',
+        format: 'CLI & Web',
+      },
     },
     presetLabels: {
       'base-optimal': 'Normal 88% · Optimal',
@@ -233,6 +239,12 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         tagline: 'Kecilkan gambar, beri tanda air, dan simpan ke WebP.',
         summary: 'Mengubah gambar JPG, PNG, dan BMP ke WebP langsung di perangkat, dengan pilihan tanda air teks atau PNG.',
         domain: 'Gambar',
+        format: 'CLI & Web',
+      },
+      sift: {
+        tagline: 'Simpan TikTok publik sebagai MP4 atau MP3.',
+        summary: 'Menyimpan TikTok publik sebagai MP4 atau suara aslinya (MP3) langsung dari browser. Hanya tautannya yang dikirim ke layanan unduh.',
+        domain: 'Media',
         format: 'CLI & Web',
       },
     },

@@ -2,7 +2,7 @@ import type { ProjectId } from '../tools/projects';
 
 export type OpenTarget = ProjectId | 'vertex' | 'projects';
 
-const VALID_TARGETS: ReadonlySet<string> = new Set<OpenTarget>(['localkey', 'calculator', 'ideavault', 'chop', 'vertex', 'projects']);
+const VALID_TARGETS: ReadonlySet<string> = new Set<OpenTarget>(['localkey', 'calculator', 'ideavault', 'chop', 'sift', 'vertex', 'projects']);
 
 export const HOME_MOTION = {
   contourMs: 620,

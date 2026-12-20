@@ -38,9 +38,9 @@ test('search with no match is empty', () => expect(names('xyz')).toEqual([]));
 
 test('blank search lists every project', () => expect(names('  ')).toEqual(projects.map((p) => p.name)));
 
-test('featuredProjects curates LocalKey and IdeaVault, leaving Calculator and Chop in otherProjects', () => {
+test('featuredProjects curates LocalKey and IdeaVault, leaving Calculator, Chop and Sift in otherProjects', () => {
   expect(featuredProjects.map((p) => p.id)).toEqual(['localkey', 'ideavault']);
-  expect(otherProjects.map((p) => p.id)).toEqual(['calculator', 'chop']);
+  expect(otherProjects.map((p) => p.id)).toEqual(['calculator', 'chop', 'sift']);
 });
 
 test('heroProjects caps featured hero slots and maps each pillar to its tool', () => {
@@ -52,7 +52,7 @@ test('heroProjects caps featured hero slots and maps each pillar to its tool', (
   ]);
   expect(filterProjectsByPillar(projects, 'all')).toHaveLength(projects.length);
   expect(filterProjectsByPillar(projects, 'focus').map((p) => p.id)).toEqual(['localkey']);
-  expect(filterProjectsByPillar(projects, 'system').map((p) => p.id)).toEqual(['ideavault', 'chop']);
+  expect(filterProjectsByPillar(projects, 'system').map((p) => p.id)).toEqual(['ideavault', 'chop', 'sift']);
   expect(filterProjectsByPillar(projects, 'math').map((p) => p.id)).toEqual(['calculator']);
 });
 
@@ -96,6 +96,16 @@ test('IdeaVault is listed, points at its repo, and installs without dependencies
   expect(iv.demoUrl).toBeNull();
   expect(iv.install.windows).toContain('python idea.py add');
   expect(iv.install.unix).toContain('python3 idea.py add');
+});
+
+test('Sift is listed in Projects, runs locally, and points at cassieorcasey/sift', () => {
+  const sift = projects.find((p) => p.id === 'sift')!;
+  expect(sift).toBeDefined();
+  expect(sift.pillar).toBe('system');
+  expect(sift.featuredInHero).toBe(false);
+  expect(sift.demoUrl).toBeNull();
+  expect(repoUrl(sift)).toBe('https://github.com/cassieorcasey/sift');
+  expect(isRunnable('sift')).toBe(true);
 });
 
 test('Chop is listed in Projects, runs locally, and points at cassieorcasey/chop', () => {
@@ -193,5 +203,6 @@ test('each tool and catalog project carries its official named version', () => {
     ['ideavault', 'Neuron 1.5'],
     ['calculator', 'Sigma 0.1.0'],
     ['chop', 'Slice 0.2.5'],
+    ['sift', 'Basalt 1.0'],
   ]);
 });

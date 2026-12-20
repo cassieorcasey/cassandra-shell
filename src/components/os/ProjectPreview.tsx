@@ -38,7 +38,7 @@ export function ProjectPreview({ project, compact = false }: Props) {
         </span>
         <span className="proj-preview-title">{project.name}</span>
         <span className="proj-preview-tag">
-          {project.id === 'localkey' ? 'Worker' : project.id === 'ideavault' ? 'Local' : project.id === 'chop' ? 'WebP' : 'AST'}
+          {project.id === 'localkey' ? 'Worker' : project.id === 'ideavault' ? 'Local' : project.id === 'chop' ? 'WebP' : project.id === 'sift' ? 'MP4' : 'AST'}
         </span>
       </div>
 
@@ -99,6 +99,23 @@ export function ProjectPreview({ project, compact = false }: Props) {
             <div className="mock-chop-row">
               <strong>sketch02.webp</strong>
               <span>1280×1600 · 184 KB</span>
+            </div>
+          </div>
+        </div>
+      ) : project.id === 'sift' ? (
+        <div className="proj-mock proj-mock-chop">
+          <div className="mock-chop-top">
+            <span className="mock-chop-pill">MP4 · Standard</span>
+            <span className="mock-chop-save">2.95 MB · saved</span>
+          </div>
+          <div className="mock-chop-rows">
+            <div className="mock-chop-row">
+              <strong>name-6718335390845095173.mp4</strong>
+              <span>0:10 · No watermark</span>
+            </div>
+            <div className="mock-chop-row">
+              <strong>name-6718335390845095173.mp3</strong>
+              <span>0:10 · Original audio</span>
             </div>
           </div>
         </div>

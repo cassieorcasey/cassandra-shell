@@ -42,6 +42,7 @@ const FLUTED_SHIFTS: Record<ProjectId, FlutedShift> = {
   ideavault: { x: '3px', y: '-2px' },
   calculator: { x: '-3px', y: '2px' },
   chop: { x: '2px', y: '3px' },
+  sift: { x: '-2px', y: '3px' },
 };
 
 export function flutedShiftFor(toolId: ProjectId): FlutedShift {

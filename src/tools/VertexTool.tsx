@@ -82,7 +82,7 @@ function quotaRelationText(quota: number, capacity: number, lang: HomeLang): str
 
 const COPY = {
   en: {
-    intro: (limit: string) => `Adjust ticket price and quota to maximize profit while keeping bump risk ≤ ${limit}.`,
+    intro: (limit: string) => `Max bump risk ≤ ${limit}.`,
     prevResult: 'Previous result',
     staleBanner: (price: number, quota: number) => `Showing valid policy $${price}, quota ${quota} until input is fixed.`,
     kpiAria: 'Key metrics',
@@ -115,7 +115,7 @@ const COPY = {
     quotaLabel: 'Sales quota',
     quotaSliderAria: 'Sales quota slider',
     stressTitle: 'Guard high show-up (93%)',
-    stressSub: (limit: string) => `Keep bump risk ≤ ${limit} under high turnout`,
+    stressSub: (limit: string) => `Keep risk ≤ ${limit}`,
     negNotice: (profit: string) => `Best estimated profit is negative (${profit}).`,
     atOptimal: 'At Optimal',
     findOptimal: 'Find Optimal',
@@ -153,7 +153,7 @@ const COPY = {
     simSolverLabel: 'Simulation',
   },
   id: {
-    intro: (limit: string) => `Atur harga tiket dan kuota agar laba maksimal dengan risiko penuh ≤ ${limit}.`,
+    intro: (limit: string) => `Batas risiko penuh ≤ ${limit}.`,
     prevResult: 'Hasil sebelumnya',
     staleBanner: (price: number, quota: number) => `Menampilkan kebijakan valid $${price}, kuota ${quota} sampai input diperbaiki.`,
     kpiAria: 'Ringkasan metrik',
@@ -186,7 +186,7 @@ const COPY = {
     quotaLabel: 'Kuota jual',
     quotaSliderAria: 'Penggeser kuota jual',
     stressTitle: 'Jaga saat hadir tinggi (93%)',
-    stressSub: (limit: string) => `Jaga risiko penuh ≤ ${limit} saat ramai`,
+    stressSub: (limit: string) => `Jaga risiko ≤ ${limit}`,
     negNotice: (profit: string) => `Estimasi laba terbaik masih negatif (${profit}).`,
     atOptimal: 'Sudah Optimal',
     findOptimal: 'Cari Optimal',

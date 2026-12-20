@@ -188,18 +188,19 @@
   user-select: none;
 }
 .tools-clock-eyebrow {
-  align-self: flex-start;
+  align-self: center;
   margin: 0;
   font-family: var(--font-body);
   font-size: clamp(13px, 2.2vw, 15px);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-2);
+  text-align: center;
 }
 .tools-clock-time {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: clamp(64px, 14vw, 112px);
-  font-weight: 700;
-  line-height: 0.9;
+  font-weight: 600;
+  line-height: 0.92;
   letter-spacing: -0.04em;
   /* lebar tetap: jam tidak bergeser saat angka berganti */
   font-variant-numeric: tabular-nums;

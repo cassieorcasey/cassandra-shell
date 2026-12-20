@@ -80,10 +80,10 @@
   --paper-subtle: #e4eef7;
   --paper-dot: #c3d5e8;
 
-  --font-serif: 'Literata', Georgia, serif;
-  --font-display: 'Unbounded', system-ui, sans-serif;
-  --font-body: 'Public Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   /* Compatibility aliases for /tools/ and legacy selectors */
   --font-heading: var(--font-display);

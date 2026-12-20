@@ -48,6 +48,6 @@ describe('localkey language', () => {
     expect(STRINGS.id.generate).toBe('Buat');
     expect(STRINGS.id.strong).toBe('kuat');
     expect(STRINGS.id.noClass).toBe('Pilih minimal satu jenis karakter.');
-    expect(STRINGS.en.avoid).toBe('Avoid look-alikes (0 O o 1 l I |)');
+    expect(STRINGS.en.avoid).toBe('Exclude look-alikes');
   });
 });

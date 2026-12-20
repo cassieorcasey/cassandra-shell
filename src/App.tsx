@@ -125,6 +125,7 @@ export default function App() {
         <Island
           space="home"
           lang={lang}
+          onChangeLang={handleChangeLang}
           reduced={reduced}
           onNavigateHome={activeNote ? navigateHome : undefined}
         />
@@ -134,7 +135,6 @@ export default function App() {
           ) : (
             <SuiteHome
               lang={lang}
-              onChangeLang={handleChangeLang}
               reduced={reduced}
               dossierState={dossierState}
               onOpenAbout={openAbout}

@@ -15,7 +15,6 @@ import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
   lang: HomeLang;
-  onChangeLang: (next: HomeLang) => void;
   reduced: boolean;
   dossierState: DossierState;
   onOpenAbout: (trigger: HTMLButtonElement | null) => void;
@@ -30,7 +29,6 @@ const GITHUB_URL = 'https://github.com/cassieorcasey';
 
 export function SuiteHome({
   lang,
-  onChangeLang,
   reduced,
   dossierState,
   onOpenAbout,
@@ -57,17 +55,6 @@ export function SuiteHome({
       block: 'start',
     });
   }, [reduced]);
-
-  const jumpToStageTool = useCallback(
-    (id: StageToolId) => {
-      setActiveTool(id);
-      showcaseRef.current?.scrollIntoView({
-        behavior: reduced ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    },
-    [reduced],
-  );
 
   const selectFromDossier = useCallback(
     (id: CatalogProjectId) => {
@@ -106,12 +93,10 @@ export function SuiteHome({
         <div className="suite-wrap">
           <HeroDossier
             lang={lang}
-            onChangeLang={onChangeLang}
             isDossierOpen={isDossierOpen}
             reduced={reduced}
             onOpenAbout={onOpenAbout}
             onExploreTools={exploreTools}
-            onJumpToStageTool={jumpToStageTool}
           />
         </div>
       </section>

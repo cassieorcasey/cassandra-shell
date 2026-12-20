@@ -61,9 +61,9 @@ const COPY = {
       { id: 'md' as Filter, label: 'Markdown' },
     ],
     empty: {
-      all: 'Jot your first idea above.',
-      pending: 'All ideas are already Markdown.',
-      md: 'No Markdown notes yet.',
+      all: 'No ideas yet.',
+      pending: 'No drafts.',
+      md: 'No notes yet.',
     } as Record<Filter, string>,
     storageFail: 'Storage full or blocked',
     saved: 'Idea saved',
@@ -94,7 +94,7 @@ const COPY = {
     oneFolder: 'Folder',
     boardAria: 'Idea cards',
     draftMeta: 'Draft',
-    fabWhy: 'Python is loading; you can still jot ideas.',
+    fabWhy: 'Loading Python…',
   },
   id: {
     filters: [
@@ -103,9 +103,9 @@ const COPY = {
       { id: 'md' as Filter, label: 'Markdown' },
     ],
     empty: {
-      all: 'Catat ide pertamamu di atas.',
-      pending: 'Semua ide sudah diubah jadi markdown.',
-      md: 'Belum ada catatan markdown.',
+      all: 'Belum ada ide.',
+      pending: 'Tidak ada draf.',
+      md: 'Belum ada catatan.',
     } as Record<Filter, string>,
     storageFail: 'Penyimpanan penuh atau diblokir',
     saved: 'Ide tersimpan',
@@ -136,7 +136,7 @@ const COPY = {
     oneFolder: 'Satu folder',
     boardAria: 'Kartu ide',
     draftMeta: 'Belum diubah',
-    fabWhy: 'Python sedang dimuat; ide tetap bisa dicatat.',
+    fabWhy: 'Memuat Python…',
   },
 } as const;
 

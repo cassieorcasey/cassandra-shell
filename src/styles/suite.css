@@ -1,10 +1,4 @@
-/* ============ Suite Home — Edisi Buku (Fraunces + Bricolage Grotesque + JetBrains Mono) ============ */
-:root {
-  --font-serif: 'Fraunces', Georgia, serif;
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-body: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-}
+/* ============ Suite Home — Swiss Archive (token font terpusat di globals.css) ============ */
 
 .suite-main {
   --island-space: 56px;
@@ -36,11 +30,11 @@
   margin-inline: auto;
 }
 
-/* ---- Bab 1: Hero Asimetris + Kartu Sapaan Interaktif + Kurva Parabola 1px ---- */
+/* ---- Bab 1: Hero 1 kolom (Swiss Archive) ---- */
 .suite-hero-band {
   position: relative;
   padding-top: calc(var(--island-space) + env(safe-area-inset-top, 0px) + clamp(36px, 6vh, 64px));
-  padding-bottom: clamp(64px, 8vw, 96px);
+  padding-bottom: clamp(24px, 3vw, 40px);
   overflow: hidden;
 }
 
@@ -98,7 +92,7 @@
 }
 
 .bg-plate-layer[data-active='true'] {
-  opacity: 0.72;
+  opacity: 0.45;
   transform: translate3d(0, 0, 0);
 }
 
@@ -137,26 +131,6 @@
     transform: none;
     transition: opacity 80ms ease;
   }
-}
-
-.hero-top-row {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-}
-
-.hero-book-grid {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(290px, 370px);
-  justify-content: space-between;
-  align-items: start;
-  gap: 32px 44px;
 }
 
 .suite-hero-copy {
@@ -204,45 +178,13 @@
   font-weight: 400;
 }
 
-.hero-lang-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 9999px;
-  background-color: var(--paper-surface);
-  border: 1px solid var(--paper-border);
+.hero-book-wrap--single .suite-hero-copy {
+  max-width: 68ch;
+  padding-top: 0;
 }
 
-.hero-lang-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 9999px;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--paper-ink-3);
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.hero-lang-btn:hover:not([aria-pressed='true']) {
-  color: var(--paper-ink);
-  background-color: var(--paper-subtle);
-}
-
-.hero-lang-btn[aria-pressed='true'] {
-  background-color: var(--paper-accent);
-  color: var(--paper-accent-ink);
-}
-
-.hero-lang-btn:focus-visible {
-  outline: 2px solid var(--paper-accent);
-  outline-offset: 2px;
+.hero-book-wrap--single .hero-byline {
+  margin-bottom: 18px;
 }
 
 .suite-h1 {
@@ -254,7 +196,7 @@
   line-height: 1.08;
   letter-spacing: -0.025em;
   color: var(--paper-ink);
-  max-width: 17ch;
+  max-width: 22ch;
 }
 
 .suite-lead {
@@ -382,6 +324,10 @@
   padding-top: clamp(32px, 4.5vw, 56px);
   padding-bottom: clamp(36px, 5vw, 64px);
   scroll-margin-top: calc(var(--island-space) + env(safe-area-inset-top, 0px) + 24px);
+}
+
+.suite-showcase-band {
+  padding-top: clamp(24px, 3vw, 36px);
 }
 
 .stage-shell {
@@ -1601,11 +1547,6 @@
 
 /* ---- Tablet & Narrow Desktop (< 960px, termasuk 768px) ---- */
 @media (max-width: 959px) {
-  .hero-book-grid {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-
   .hero-marginalia {
     max-width: 52ch;
     padding-left: 14px;
@@ -1768,10 +1709,6 @@
 
 /* ---- Aksesibilitas & Reduced Motion ---- */
 @media (prefers-reduced-motion: reduce) {
-  .hero-lang-btn,
-  .hero-prompt-tab,
-  .hero-building-link,
-  .hero-intro-more,
   .suite-btn,
   .suite-text-link,
   .showcase-tab,
@@ -1809,7 +1746,6 @@
   .stage-sheet,
   .proof-surface,
   .explorable-sentence,
-  .hero-intro-card,
   .dossier-drawer,
   .suite-btn--secondary {
     border-color: var(--paper-ink-2);
@@ -1826,15 +1762,13 @@
   .stage-sheet,
   .proof-surface,
   .explorable-sentence,
-  .hero-intro-card,
   .dossier-drawer,
   .suite-btn {
     border: 1px solid CanvasText;
     box-shadow: none;
   }
 
-  .showcase-tab[aria-selected='true'],
-  .hero-prompt-tab[aria-selected='true'] {
+  .showcase-tab[aria-selected='true'] {
     outline: 2px solid Highlight;
   }
 }
@@ -1844,199 +1778,6 @@
   display: flex;
   flex-direction: column;
   gap: clamp(20px, 3vw, 28px);
-}
-
-.hero-intro-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 16px;
-  border: 1px solid var(--paper-border-strong);
-  background: var(--paper-surface);
-}
-
-.hero-intro-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.hero-intro-kicker {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--paper-ink-3);
-}
-
-.hero-intro-hint {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 0.8rem;
-  color: var(--paper-ink-3);
-}
-
-.hero-prompt-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.hero-prompt-tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 11px;
-  border-radius: 9999px;
-  border: 1px solid var(--paper-border);
-  background: var(--paper-bg);
-  font-family: var(--font-body);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--paper-ink-2);
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.hero-prompt-tab:hover:not([aria-selected='true']) {
-  border-color: var(--paper-border-strong);
-  color: var(--paper-ink);
-}
-
-.hero-prompt-tab[aria-selected='true'] {
-  background: var(--paper-accent);
-  border-color: var(--paper-accent);
-  color: var(--paper-accent-ink);
-}
-
-.hero-prompt-tab:focus-visible {
-  outline: 2px solid var(--paper-accent);
-  outline-offset: 2px;
-}
-
-.hero-intro-body {
-  min-height: 112px;
-}
-
-.hero-intro-q {
-  margin: 0 0 6px;
-  font-family: var(--font-serif);
-  font-size: 0.96rem;
-  font-weight: 600;
-  line-height: 1.38;
-  color: var(--paper-ink);
-}
-
-.hero-intro-a {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-  line-height: 1.56;
-  color: var(--paper-ink-2);
-}
-
-.hero-bench-section {
-  padding-top: 12px;
-  border-top: 1px solid var(--paper-border);
-}
-
-.hero-marginalia-label {
-  margin: 0 0 8px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--paper-ink-3);
-}
-
-.hero-building-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.hero-building-link {
-  width: 100%;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 9px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--paper-border);
-  background: var(--paper-bg);
-  text-decoration: none;
-  color: var(--paper-ink);
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
-.hero-building-link:hover {
-  border-color: var(--paper-border-strong);
-  background: var(--surface-raised);
-}
-
-.hero-building-link:focus-visible {
-  outline: 2px solid var(--paper-accent);
-  outline-offset: 2px;
-}
-
-.hero-building-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.hero-building-title {
-  font-family: var(--font-body);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--paper-ink);
-}
-
-.hero-building-go {
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  color: var(--paper-ink-3);
-}
-
-.hero-building-status {
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--paper-ink-2);
-}
-
-.hero-intro-foot {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.hero-intro-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  font-family: var(--font-body);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--paper-ink-2);
-  transition: color 140ms ease;
-}
-
-.hero-intro-more:hover {
-  color: var(--paper-ink);
-}
-
-.hero-intro-more:focus-visible {
-  outline: 2px solid var(--paper-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 
 .stage-invite-head {

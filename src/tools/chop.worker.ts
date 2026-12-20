@@ -1,10 +1,23 @@
-import { outputWebpName, type WatermarkMode } from './chop';
+import {
+  outputWebpName,
+  type ChopEffort,
+  type ChopMode,
+  type IfNotSmallerPolicy,
+  type MetadataPolicy,
+  type WatermarkMode,
+} from './chop';
+import encoderSource from './chop/encoder.py?raw';
+import optimizerSource from './chop/optimizer.py?raw';
 import fontUrl from './chop/PlusJakartaSans-SemiBold.ttf?url';
 import processorSource from './chop/processor.py?raw';
+import qualitySource from './chop/quality.py?raw';
 import { PYODIDE_URL } from './localkey';
 
 interface PyBridgeResult {
   ok: boolean;
+  skipped: boolean;
+  reason: string;
+  selected_mode: string;
   input_bytes: number;
   output_bytes: number;
   width: number;
@@ -23,6 +36,10 @@ interface PyBridge {
     watermarkText: string,
     watermarkPngPath: string,
     opacity: number,
+    mode: string,
+    effort: string,
+    metadata: string,
+    ifNotSmaller: string,
   ): PyBridgeResult;
 }
 
@@ -45,6 +62,10 @@ export interface ChopWorkerFile {
 }
 
 export interface ChopWorkerOptions {
+  mode: ChopMode;
+  effort: ChopEffort;
+  metadata: MetadataPolicy;
+  ifNotSmaller: IfNotSmallerPolicy;
   maxWidth: number;
   quality: number;
   watermarkMode: WatermarkMode;
@@ -70,7 +91,15 @@ export type FromChopWorker =
       outputBytes: number;
       width: number;
       height: number;
+      selectedMode: ChopMode;
       bytes: ArrayBuffer;
+    }
+  | {
+      type: 'file-skipped';
+      jobId: number;
+      fileId: string;
+      sourceName: string;
+      reason: string;
     }
   | {
       type: 'file-error';
@@ -93,10 +122,23 @@ const OUT_DIR = '/tmp/chop_out';
 const BRIDGE_PY = `from pathlib import Path
 from types import SimpleNamespace
 from PIL import features
-from processor import ProcessingOptions, process_image
+from src.processor import ProcessingOptions, process_image
 
 
-def run_one(src, dst, max_width, quality, wm_mode, wm_text, wm_png_path, opacity):
+def run_one(
+    src,
+    dst,
+    max_width,
+    quality,
+    wm_mode,
+    wm_text,
+    wm_png_path,
+    opacity,
+    mode,
+    effort,
+    metadata,
+    if_not_smaller,
+):
     try:
         if not features.check("webp"):
             raise OSError("This Pillow build lacks WebP support")
@@ -111,10 +153,22 @@ def run_one(src, dst, max_width, quality, wm_mode, wm_text, wm_png_path, opacity
             quality=int(quality),
             watermark=watermark,
             opacity=float(opacity),
+            mode=str(mode),
+            effort=str(effort),
+            metadata=str(metadata),
+            if_not_smaller=str(if_not_smaller),
         )
         res = process_image(Path(src), Path(dst), options)
+        selected_mode = str(mode)
+        for attempt in res.attempts:
+            if attempt.get("selected"):
+                selected_mode = str(attempt.get("mode") or mode)
+                break
         return SimpleNamespace(
             ok=True,
+            skipped=False,
+            reason="",
+            selected_mode=selected_mode,
             input_bytes=int(res.input_bytes),
             output_bytes=int(res.output_bytes),
             width=int(res.width),
@@ -123,8 +177,23 @@ def run_one(src, dst, max_width, quality, wm_mode, wm_text, wm_png_path, opacity
         )
     except Exception as exc:
         msg = str(exc).strip() or type(exc).__name__
+        if msg == "not_smaller":
+            return SimpleNamespace(
+                ok=False,
+                skipped=True,
+                reason="not_smaller",
+                selected_mode="",
+                input_bytes=0,
+                output_bytes=0,
+                width=0,
+                height=0,
+                error="",
+            )
         return SimpleNamespace(
             ok=False,
+            skipped=False,
+            reason="",
+            selected_mode="",
             input_bytes=0,
             output_bytes=0,
             width=0,
@@ -136,6 +205,7 @@ def run_one(src, dst, max_width, quality, wm_mode, wm_text, wm_png_path, opacity
 interface LoadedRuntime {
   py: Pyodide;
   bridge: PyBridge;
+  numpyLoaded: boolean;
 }
 
 let runtime: Promise<LoadedRuntime> | null = null;
@@ -152,6 +222,10 @@ function safeUnlink(py: Pyodide, path: string | null) {
 function safeExt(filename: string): string {
   const m = /\.[a-z0-9]{1,8}$/i.exec(filename.trim());
   return m ? m[0].toLowerCase() : '.bin';
+}
+
+function parseSelectedMode(raw: string, fallback: ChopMode): ChopMode {
+  return raw === 'visual' || raw === 'lossless' || raw === 'legacy' ? raw : fallback;
 }
 
 async function load(): Promise<LoadedRuntime> {
@@ -175,11 +249,15 @@ async function load(): Promise<LoadedRuntime> {
     py.FS.mkdirTree(fontDir);
     py.FS.writeFile(`${fontDir}/PlusJakartaSans-SemiBold.ttf`, fontBytes);
   }
+  py.FS.writeFile(`${srcDir}/__init__.py`, '');
   py.FS.writeFile(`${srcDir}/processor.py`, processorSource);
-  py.FS.writeFile(`${srcDir}/_chop_bridge.py`, BRIDGE_PY);
-  py.runPython(`import sys\nif "${srcDir}" not in sys.path:\n    sys.path.insert(0, "${srcDir}")`);
+  py.FS.writeFile(`${srcDir}/encoder.py`, encoderSource);
+  py.FS.writeFile(`${srcDir}/quality.py`, qualitySource);
+  py.FS.writeFile(`${srcDir}/optimizer.py`, optimizerSource);
+  py.FS.writeFile(`${ROOT}/_chop_bridge.py`, BRIDGE_PY);
+  py.runPython(`import sys\nif "${ROOT}" not in sys.path:\n    sys.path.insert(0, "${ROOT}")`);
   const bridge = py.pyimport('_chop_bridge');
-  return { py, bridge };
+  return { py, bridge, numpyLoaded: false };
 }
 
 ctx.onmessage = async ({ data }) => {
@@ -220,6 +298,26 @@ ctx.onmessage = async ({ data }) => {
   const { opts } = data;
   let wmPath: string | null = null;
 
+  if (opts.mode !== 'legacy' && !loaded.numpyLoaded) {
+    try {
+      await py.loadPackage('numpy');
+      loaded.numpyLoaded = true;
+    } catch (err) {
+      console.error(err);
+      for (const file of data.files) {
+        ctx.postMessage({
+          type: 'file-error',
+          jobId: data.jobId,
+          fileId: file.fileId,
+          sourceName: file.name,
+          message: 'Could not load NumPy for adaptive mode.',
+        });
+      }
+      ctx.postMessage({ type: 'done', jobId: data.jobId });
+      return;
+    }
+  }
+
   try {
     py.FS.mkdirTree(IN_DIR);
     py.FS.mkdirTree(OUT_DIR);
@@ -243,9 +341,21 @@ ctx.onmessage = async ({ data }) => {
           opts.watermarkText,
           wmPath ?? '',
           opts.opacity,
+          opts.mode,
+          opts.effort,
+          opts.metadata,
+          opts.ifNotSmaller,
         );
         try {
-          if (!res.ok) {
+          if (res.skipped) {
+            ctx.postMessage({
+              type: 'file-skipped',
+              jobId: data.jobId,
+              fileId: file.fileId,
+              sourceName: file.name,
+              reason: res.reason || 'not_smaller',
+            });
+          } else if (!res.ok) {
             ctx.postMessage({
               type: 'file-error',
               jobId: data.jobId,
@@ -269,6 +379,7 @@ ctx.onmessage = async ({ data }) => {
                 outputBytes: res.output_bytes,
                 width: res.width,
                 height: res.height,
+                selectedMode: parseSelectedMode(res.selected_mode, opts.mode),
                 bytes: copy.buffer,
               },
               [copy.buffer],

@@ -290,10 +290,10 @@ export function persistConversion(store: Storage, nextVault: Note[], nextInbox: 
     id: 'chop',
     indexNum: '05',
     title: 'Chop',
-    tagline: 'Batch-resize images, stamp editorial marks, and export WebP inside the browser.',
+    tagline: 'Adaptive WebP compression, batch resize, and editorial marks inside the browser.',
     summary:
-      'Converts JPG, PNG, and BMP batches to WebP using Pillow in Pyodide MemFS, preserving EXIF orientation, detecting filename collisions, and packing outputs into a STORE ZIP.',
-    architecture: 'Isolated Pillow/Pyodide Worker with MemFS cleanup and Transferable ArrayBuffer outputs.',
+      'Compresses JPG, PNG, BMP, and WebP batches using verified Visual (SSIM/PSNR) or pixel-exact Lossless search, manual quality, EXIF handling, collision checks, and STORE ZIP export.',
+    architecture: 'Isolated Pillow + lazy NumPy Pyodide Worker with MemFS cleanup and Transferable ArrayBuffer outputs.',
     runtime: 'Python / Pillow Worker',
     tags: ['Systems'],
     folder: 'utilities',

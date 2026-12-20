@@ -1,3 +1,4 @@
+import type { ChopMode } from './chop';
 import type { ChopWorkerFile, ChopWorkerOptions, FromChopWorker, ToChopWorker } from './chop.worker';
 
 export type ChopEngineStatus = 'loading' | 'ready' | 'failed';
@@ -12,7 +13,14 @@ export type ChopFileEvent =
       outputBytes: number;
       width: number;
       height: number;
+      selectedMode: ChopMode;
       bytes: Uint8Array;
+    }
+  | {
+      kind: 'skipped';
+      fileId: string;
+      sourceName: string;
+      reason: string;
     }
   | {
       kind: 'error';
@@ -69,7 +77,15 @@ function start() {
         outputBytes: data.outputBytes,
         width: data.width,
         height: data.height,
+        selectedMode: data.selectedMode,
         bytes: new Uint8Array(data.bytes),
+      });
+    } else if (data.type === 'file-skipped') {
+      job.onFile({
+        kind: 'skipped',
+        fileId: data.fileId,
+        sourceName: data.sourceName,
+        reason: data.reason,
       });
     } else if (data.type === 'file-error') {
       job.onFile({

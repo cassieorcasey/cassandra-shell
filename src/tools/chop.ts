@@ -1,20 +1,28 @@
 export type WatermarkMode = 'none' | 'text' | 'png';
 export type ExistingPolicy = 'replace' | 'skip' | 'error';
 export type PlanStatus = 'planned' | 'skipped' | 'conflict';
+export type ChopMode = 'visual' | 'lossless' | 'legacy';
+export type ChopEffort = 'fast' | 'balanced' | 'max';
+export type MetadataPolicy = 'preserve' | 'strip';
+export type IfNotSmallerPolicy = 'skip' | 'keep';
 
-export const CHOP_VERSION = 'Slice 0.2.5';
-export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.bmp'] as const;
-export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp';
+export const CHOP_VERSION = 'Slice 1.0';
+export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.bmp', '.webp'] as const;
+export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.bmp,.webp,image/jpeg,image/png,image/bmp,image/webp';
 export const WIDTH_PRESETS = [1280, 1920, 2560] as const;
 
 export const WIDTH_MIN = 1;
-export const WIDTH_MAX = 16000;
+export const WIDTH_MAX = 16383;
 export const QUALITY_MIN = 1;
 export const QUALITY_MAX = 100;
 export const OPACITY_MIN = 0;
 export const OPACITY_MAX = 1;
 
 export interface ChopOptions {
+  mode: ChopMode;
+  effort: ChopEffort;
+  metadata: MetadataPolicy;
+  ifNotSmaller: IfNotSmallerPolicy;
   maxWidth: number;
   quality: number;
   watermarkMode: WatermarkMode;
@@ -25,6 +33,10 @@ export interface ChopOptions {
 }
 
 export const DEFAULTS: ChopOptions = {
+  mode: 'visual',
+  effort: 'balanced',
+  metadata: 'preserve',
+  ifNotSmaller: 'skip',
   maxWidth: 1920,
   quality: 82,
   watermarkMode: 'none',

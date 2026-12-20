@@ -172,8 +172,8 @@ test('Media Tools subfolder nests inside Python Tools and holds Chop and Sift', 
   expect(runnableById('chop')).toEqual({
     id: 'chop',
     name: 'Chop',
-    version: 'Slice 0.2.5',
-    tagline: 'Shrink images, add a mark, save as WebP.',
+    version: 'Slice 1.0',
+    tagline: 'Adaptive WebP compression, resize, and marks.',
     folder: 'tools',
     subfolder: 'media',
     size: { w: 540, h: 720 },
@@ -194,7 +194,7 @@ test('each tool and catalog project carries its official named version', () => {
     ['localkey', 'Chiper 0.1.0'],
     ['calculator', 'Sigma 0.1.0'],
     ['ideavault', 'Neuron 1.5'],
-    ['chop', 'Slice 0.2.5'],
+    ['chop', 'Slice 1.0'],
     ['sift', 'Basalt 1.1.0'],
     ['vertex', 'Vector 0.1.0'],
   ]);
@@ -202,7 +202,7 @@ test('each tool and catalog project carries its official named version', () => {
     ['localkey', 'Chiper 0.1.0'],
     ['ideavault', 'Neuron 1.5'],
     ['calculator', 'Sigma 0.1.0'],
-    ['chop', 'Slice 0.2.5'],
+    ['chop', 'Slice 1.0'],
     ['sift', 'Basalt 1.1.0'],
   ]);
 });

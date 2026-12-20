@@ -19,18 +19,20 @@ import {
 } from './chop';
 
 describe('isSupportedImage', () => {
-  test('accepts jpg, jpeg, png, and bmp regardless of case or path prefix', () => {
+  test('accepts jpg, jpeg, png, bmp, and webp regardless of case or path prefix', () => {
     expect(isSupportedImage('photo.jpg')).toBe(true);
     expect(isSupportedImage('PHOTO.JPEG')).toBe(true);
     expect(isSupportedImage('folder/sub/banner.Png')).toBe(true);
     expect(isSupportedImage('C:\\raw\\scan.BMP')).toBe(true);
+    expect(isSupportedImage('photo.webp')).toBe(true);
+    expect(isSupportedImage('HERO.WEBP')).toBe(true);
   });
 
   test('rejects unsupported extensions and bare extension names', () => {
-    expect(isSupportedImage('photo.webp')).toBe(false);
     expect(isSupportedImage('notes.txt')).toBe(false);
     expect(isSupportedImage('vector.svg')).toBe(false);
     expect(isSupportedImage('.jpg')).toBe(false);
+    expect(isSupportedImage('.webp')).toBe(false);
     expect(isSupportedImage('')).toBe(false);
   });
 });
@@ -54,7 +56,11 @@ describe('clamping and option validation', () => {
   });
 
   test('validates defaults and reports specific option errors', () => {
-    expect(CHOP_VERSION).toBe('Slice 0.2.5');
+    expect(CHOP_VERSION).toBe('Slice 1.0');
+    expect(DEFAULTS.mode).toBe('visual');
+    expect(DEFAULTS.effort).toBe('balanced');
+    expect(DEFAULTS.metadata).toBe('preserve');
+    expect(DEFAULTS.ifNotSmaller).toBe('skip');
     expect(validateChopOptions(DEFAULTS)).toBeNull();
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 0 })).toBe('widthInvalid');
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 1920.5 })).toBe('widthInvalid');

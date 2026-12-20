@@ -22,9 +22,13 @@ import {
   WIDTH_MAX,
   WIDTH_MIN,
   WIDTH_PRESETS,
+  type ChopEffort,
+  type ChopMode,
   type ChopOptions,
   type ChopPlan,
   type ExistingPolicy,
+  type IfNotSmallerPolicy,
+  type MetadataPolicy,
   type PlanStatus,
   type WatermarkMode,
 } from './chop';
@@ -40,6 +44,8 @@ interface QueueItem {
   outputBytes?: number;
   width?: number;
   height?: number;
+  selectedMode?: ChopMode;
+  skipReason?: string;
   bytes?: Uint8Array;
   previewUrl?: string;
   error?: string;
@@ -49,6 +55,24 @@ interface QueueItem {
 
 const COPY = {
   en: {
+    modes: [
+      { id: 'visual' as ChopMode, label: 'Visual' },
+      { id: 'lossless' as ChopMode, label: 'Lossless' },
+      { id: 'legacy' as ChopMode, label: 'Manual' },
+    ],
+    efforts: [
+      { id: 'fast' as ChopEffort, label: 'Fast' },
+      { id: 'balanced' as ChopEffort, label: 'Balanced' },
+      { id: 'max' as ChopEffort, label: 'Max' },
+    ],
+    metadataPolicies: [
+      { id: 'preserve' as MetadataPolicy, label: 'Preserve' },
+      { id: 'strip' as MetadataPolicy, label: 'Strip' },
+    ],
+    notSmallerPolicies: [
+      { id: 'skip' as IfNotSmallerPolicy, label: 'Skip' },
+      { id: 'keep' as IfNotSmallerPolicy, label: 'Keep' },
+    ],
     wmModes: [
       { id: 'none' as WatermarkMode, label: 'Off' },
       { id: 'text' as WatermarkMode, label: 'Text' },
@@ -64,12 +88,18 @@ const COPY = {
     dropAria: 'Image upload area',
     pickFilesAria: 'Choose image files',
     dropTitle: 'Drop images here',
-    dropSub: 'JPG, PNG, BMP',
+    dropSub: 'JPG, PNG, BMP, WebP',
     chooseFiles: 'Choose files',
     clear: (n: number) => `Clear (${n})`,
     clearAria: 'Clear image queue',
     skippedFiles: (n: number) => `${n} unsupported ${n === 1 ? 'file' : 'files'} skipped.`,
     settingsAria: 'WebP conversion settings',
+    mode: 'Mode',
+    effort: 'Effort',
+    metadata: 'Metadata',
+    ifNotSmaller: 'If not smaller',
+    notSmallerReason: 'Not smaller',
+    losslessTag: 'Lossless',
     maxWidth: 'Max width (px)',
     maxWidthAria: 'Max width in pixels',
     widthPresetsAria: 'Quick max width presets',
@@ -127,6 +157,24 @@ const COPY = {
     removeTitle: 'Remove',
   },
   id: {
+    modes: [
+      { id: 'visual' as ChopMode, label: 'Visual' },
+      { id: 'lossless' as ChopMode, label: 'Lossless' },
+      { id: 'legacy' as ChopMode, label: 'Manual' },
+    ],
+    efforts: [
+      { id: 'fast' as ChopEffort, label: 'Cepat' },
+      { id: 'balanced' as ChopEffort, label: 'Seimbang' },
+      { id: 'max' as ChopEffort, label: 'Maks' },
+    ],
+    metadataPolicies: [
+      { id: 'preserve' as MetadataPolicy, label: 'Simpan' },
+      { id: 'strip' as MetadataPolicy, label: 'Hapus' },
+    ],
+    notSmallerPolicies: [
+      { id: 'skip' as IfNotSmallerPolicy, label: 'Lewati' },
+      { id: 'keep' as IfNotSmallerPolicy, label: 'Simpan' },
+    ],
     wmModes: [
       { id: 'none' as WatermarkMode, label: 'Mati' },
       { id: 'text' as WatermarkMode, label: 'Teks' },
@@ -142,12 +190,18 @@ const COPY = {
     dropAria: 'Area unggah gambar',
     pickFilesAria: 'Pilih file gambar',
     dropTitle: 'Tarik gambar ke sini',
-    dropSub: 'JPG, PNG, BMP',
+    dropSub: 'JPG, PNG, BMP, WebP',
     chooseFiles: 'Pilih file',
     clear: (n: number) => `Hapus (${n})`,
     clearAria: 'Kosongkan antrean gambar',
     skippedFiles: (n: number) => `${n} file tidak didukung.`,
     settingsAria: 'Pengaturan konversi WebP',
+    mode: 'Mode',
+    effort: 'Upaya',
+    metadata: 'Metadata',
+    ifNotSmaller: 'Jika tak lebih kecil',
+    notSmallerReason: 'Tidak lebih kecil',
+    losslessTag: 'Lossless',
     maxWidth: 'Lebar maks (px)',
     maxWidthAria: 'Lebar maksimum piksel',
     widthPresetsAria: 'Pilihan cepat lebar maksimum',
@@ -421,6 +475,8 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           outputBytes: undefined,
           width: undefined,
           height: undefined,
+          selectedMode: undefined,
+          skipReason: undefined,
           bytes: undefined,
           previewUrl: undefined,
           error: undefined,
@@ -460,6 +516,10 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       const completed = await processChopBatch(
         workerFiles,
         {
+          mode: opts.mode,
+          effort: opts.effort,
+          metadata: opts.metadata,
+          ifNotSmaller: opts.ifNotSmaller,
           maxWidth: opts.maxWidth,
           quality: opts.quality,
           watermarkMode: opts.watermarkMode,
@@ -486,8 +546,23 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                       outputBytes: ev.outputBytes,
                       width: ev.width,
                       height: ev.height,
+                      selectedMode: ev.selectedMode,
+                      skipReason: undefined,
                       bytes: ev.bytes,
                       previewUrl: url,
+                      error: undefined,
+                    }
+                  : it,
+              ),
+            );
+          } else if (ev.kind === 'skipped') {
+            setItems((prev) =>
+              prev.map((it) =>
+                it.id === ev.fileId
+                  ? {
+                      ...it,
+                      status: 'skipped',
+                      skipReason: ev.reason === 'not_smaller' ? copy.notSmallerReason : ev.reason,
                       error: undefined,
                     }
                   : it,
@@ -630,6 +705,70 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         <section className="chop-panel" aria-label={copy.settingsAria}>
           <div className="chop-field">
             <div className="chop-row">
+              <span className="chop-label" id={`${uid}-mode-label`}>
+                {copy.mode}
+              </span>
+              <div className="chop-seg" role="group" aria-labelledby={`${uid}-mode-label`}>
+                {copy.modes.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={running}
+                    aria-pressed={opts.mode === m.id}
+                    onClick={() => setOpts((o) => ({ ...o, mode: m.id }))}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {opts.mode === 'legacy' ? (
+            <div className="chop-field">
+              <div className="chop-row">
+                <label className="chop-label" htmlFor={`${uid}-quality`}>
+                  {copy.quality}
+                </label>
+                <span className="chop-val">{opts.quality}</span>
+              </div>
+              <input
+                id={`${uid}-quality`}
+                className="chop-range"
+                type="range"
+                min={QUALITY_MIN}
+                max={QUALITY_MAX}
+                value={opts.quality}
+                disabled={running}
+                onChange={(e) => setQuality(Number(e.target.value))}
+                style={{ '--fill': qualityFill } as React.CSSProperties}
+              />
+            </div>
+          ) : (
+            <div className="chop-field">
+              <div className="chop-row">
+                <span className="chop-label" id={`${uid}-effort-label`}>
+                  {copy.effort}
+                </span>
+                <div className="chop-seg" role="group" aria-labelledby={`${uid}-effort-label`}>
+                  {copy.efforts.map((ef) => (
+                    <button
+                      key={ef.id}
+                      type="button"
+                      disabled={running}
+                      aria-pressed={opts.effort === ef.id}
+                      onClick={() => setOpts((o) => ({ ...o, effort: ef.id }))}
+                    >
+                      {ef.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="chop-field">
+            <div className="chop-row">
               <label className="chop-label" htmlFor={`${uid}-width`}>
                 {copy.maxWidth}
               </label>
@@ -672,26 +811,6 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="chop-field">
-            <div className="chop-row">
-              <label className="chop-label" htmlFor={`${uid}-quality`}>
-                {copy.quality}
-              </label>
-              <span className="chop-val">{opts.quality}</span>
-            </div>
-            <input
-              id={`${uid}-quality`}
-              className="chop-range"
-              type="range"
-              min={QUALITY_MIN}
-              max={QUALITY_MAX}
-              value={opts.quality}
-              disabled={running}
-              onChange={(e) => setQuality(Number(e.target.value))}
-              style={{ '--fill': qualityFill } as React.CSSProperties}
-            />
           </div>
 
           <div className="chop-field">
@@ -785,6 +904,46 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           <details className="chop-advanced">
             <summary>{copy.moreOptions}</summary>
             <div className="chop-advanced-body">
+              {opts.mode !== 'legacy' && (
+                <>
+                  <div className="chop-row">
+                    <span className="chop-label" id={`${uid}-metadata-label`}>
+                      {copy.metadata}
+                    </span>
+                    <div className="chop-seg" role="group" aria-labelledby={`${uid}-metadata-label`}>
+                      {copy.metadataPolicies.map((mp) => (
+                        <button
+                          key={mp.id}
+                          type="button"
+                          disabled={running}
+                          aria-pressed={opts.metadata === mp.id}
+                          onClick={() => setOpts((o) => ({ ...o, metadata: mp.id }))}
+                        >
+                          {mp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="chop-row">
+                    <span className="chop-label" id={`${uid}-smaller-label`}>
+                      {copy.ifNotSmaller}
+                    </span>
+                    <div className="chop-seg" role="group" aria-labelledby={`${uid}-smaller-label`}>
+                      {copy.notSmallerPolicies.map((sp) => (
+                        <button
+                          key={sp.id}
+                          type="button"
+                          disabled={running}
+                          aria-pressed={opts.ifNotSmaller === sp.id}
+                          onClick={() => setOpts((o) => ({ ...o, ifNotSmaller: sp.id }))}
+                        >
+                          {sp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
               <div className="chop-row">
                 <span className="chop-label" id={`${uid}-existing-label`}>
                   {copy.existingOutput}
@@ -898,12 +1057,15 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                       <span className="chop-item-meta">
                         {item.status === 'skipped' ? copy.skippedPrefix : ''}
                         {item.width}×{item.height} · {formatBytes(item.inputBytes)} → {formatBytes(item.outputBytes)}
+                        {item.selectedMode === 'lossless' ? ` · ${copy.losslessTag}` : ''}
                         {delta !== null && (
                           <em className={`chop-delta${delta >= 0 ? ' is-saved' : ''}`}>
                             {delta >= 0 ? copy.smaller(Math.round(delta)) : copy.larger(Math.round(-delta))}
                           </em>
                         )}
                       </span>
+                    ) : item.status === 'skipped' ? (
+                      <span className="chop-item-meta">{copy.skippedReason(item.skipReason ?? item.planReason)}</span>
                     ) : item.status === 'error' ? (
                       <span className="chop-item-err">{item.error ?? copy.convertError}</span>
                     ) : (

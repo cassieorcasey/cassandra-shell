@@ -314,10 +314,10 @@ export function persistConversion(store: Storage, nextVault: Note[], nextInbox: 
     id: 'sift',
     indexNum: '06',
     title: 'Sift',
-    tagline: 'Save a public TikTok as MP4 or MP3 without leaving the browser.',
+    tagline: 'Save a public TikTok video, photo post, or MP3 inside the browser.',
     summary:
-      'Validates TikTok links in Python, fetches the clip from TikWM with polite retries, and saves MP4 or the original MP3 sound after checking the file is real media.',
-    architecture: 'Pyodide Worker for link rules and parsing; page-side fetch with rate limiting, progress, and a 500 MB cap.',
+      'Validates video, photo, and short TikTok links in Python, fetches from TikWM with polite retries, and saves MP4, verified photo albums (image or ZIP with optional audio), or original MP3 sound.',
+    architecture: 'Pyodide Worker for link rules and parsing; page-side fetch with rate limiting, image verification, ZIP packing, and a 500 MB cap.',
     runtime: 'Python Worker + fetch',
     tags: ['Systems'],
     folder: 'utilities',

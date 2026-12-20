@@ -22,6 +22,7 @@ interface SavedItem {
   id: number;
   plan: SiftPlan;
   blob: Blob;
+  filename: string;
 }
 
 type Phase = 'idle' | 'lookup' | 'download';
@@ -34,7 +35,7 @@ const COPY = {
     tryAgain: 'Try again',
     areaAria: 'TikTok link',
     title: 'Save a TikTok',
-    sub: 'Public videos only',
+    sub: 'Public videos & photo posts',
     linkLabel: 'TikTok link',
     placeholder: 'tiktok.com/@name/video/…',
     paste: 'Paste',
@@ -42,8 +43,10 @@ const COPY = {
     settingsAria: 'Download settings',
     format: 'Format',
     formats: [
-      { id: 'mp4', label: 'MP4 video' },
-      { id: 'mp3', label: 'MP3 audio' },
+      { id: 'auto', label: 'Auto' },
+      { id: 'mp4', label: 'MP4' },
+      { id: 'mp3', label: 'MP3' },
+      { id: 'photo', label: 'Photos' },
     ],
     quality: 'Quality',
     qualities: [
@@ -51,13 +54,15 @@ const COPY = {
       { id: 'hd', label: 'HD' },
       { id: 'wm', label: 'Watermark' },
     ],
+    includeAudio: 'Include audio',
+    withAudioMeta: '+ audio',
     moreOptions: 'More options',
     naming: 'File name',
     namings: [
       { id: 'id', label: 'Author + ID' },
       { id: 'title', label: 'Video title' },
     ],
-    save: { mp4: 'Save video', mp3: 'Save audio' },
+    save: { auto: 'Save', mp4: 'Save video', mp3: 'Save audio', photo: 'Save photos' },
     lookup: 'Looking up…',
     downloading: (pct: number | null, loaded: string) => (pct === null ? `Downloading ${loaded}…` : `Downloading ${pct}%`),
     cancel: 'Cancel',
@@ -68,14 +73,14 @@ const COPY = {
     saveAgainAria: (name: string) => `Save ${name} again`,
     coverAlt: (name: string) => `Cover of ${name}`,
     note: 'Original audio · session only',
-    untitled: 'Untitled video',
+    untitled: 'Untitled post',
   },
   id: {
     loadFailed: 'Gagal memuat mesin Sift.',
     tryAgain: 'Coba lagi',
     areaAria: 'Tautan TikTok',
     title: 'Simpan TikTok',
-    sub: 'Khusus video publik',
+    sub: 'Video & postingan foto publik',
     linkLabel: 'Tautan TikTok',
     placeholder: 'tiktok.com/@nama/video/…',
     paste: 'Tempel',
@@ -83,8 +88,10 @@ const COPY = {
     settingsAria: 'Pengaturan unduhan',
     format: 'Format',
     formats: [
-      { id: 'mp4', label: 'Video MP4' },
-      { id: 'mp3', label: 'Audio MP3' },
+      { id: 'auto', label: 'Otomatis' },
+      { id: 'mp4', label: 'MP4' },
+      { id: 'mp3', label: 'MP3' },
+      { id: 'photo', label: 'Foto' },
     ],
     quality: 'Kualitas',
     qualities: [
@@ -92,13 +99,15 @@ const COPY = {
       { id: 'hd', label: 'HD' },
       { id: 'wm', label: 'Watermark' },
     ],
+    includeAudio: 'Sertakan audio',
+    withAudioMeta: '+ audio',
     moreOptions: 'Opsi lain',
     naming: 'Nama berkas',
     namings: [
       { id: 'id', label: 'Kreator + ID' },
       { id: 'title', label: 'Judul video' },
     ],
-    save: { mp4: 'Simpan video', mp3: 'Simpan audio' },
+    save: { auto: 'Simpan', mp4: 'Simpan video', mp3: 'Simpan audio', photo: 'Simpan foto' },
     lookup: 'Mencari…',
     downloading: (pct: number | null, loaded: string) => (pct === null ? `Mengunduh ${loaded}…` : `Mengunduh ${pct}%`),
     cancel: 'Batal',
@@ -109,7 +118,7 @@ const COPY = {
     saveAgainAria: (name: string) => `Simpan ${name} lagi`,
     coverAlt: (name: string) => `Sampul ${name}`,
     note: 'Audio asli · sesi ini saja',
-    untitled: 'Video tanpa judul',
+    untitled: 'Postingan tanpa judul',
   },
 } as const;
 
@@ -157,9 +166,9 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       const plan = await resolveClip(input, opts, ctl.signal);
       setPhase('download');
       setProgress({ loaded: 0, total: plan.size });
-      const blob = await downloadClip(plan, (loaded, total) => setProgress({ loaded, total: total ?? plan.size }), ctl.signal);
-      triggerDownload(blob, plan.filename);
-      setItems((prev) => [{ id: ++seq.current, plan, blob }, ...prev].slice(0, HISTORY_LIMIT));
+      const result = await downloadClip(plan, (loaded, total) => setProgress({ loaded, total: total ?? plan.size }), ctl.signal);
+      triggerDownload(result.blob, result.filename);
+      setItems((prev) => [{ id: ++seq.current, plan, blob: result.blob, filename: result.filename }, ...prev].slice(0, HISTORY_LIMIT));
     } catch (err) {
       const code = err instanceof SiftFailure ? err.code : 'E_PROVIDER';
       if (code !== 'E_CANCELLED') setError(code);
@@ -180,6 +189,8 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
 
   const setQuality = (quality: SiftQuality) => setOpts((o) => ({ ...o, quality }));
   const setNaming = (naming: SiftNaming) => setOpts((o) => ({ ...o, naming }));
+  const showQuality = opts.format === 'auto' || opts.format === 'mp4';
+  const showAudioOption = opts.format === 'photo';
   const pct = progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
   const actionLabel =
     phase === 'lookup' ? copy.lookup : phase === 'download' ? copy.downloading(pct, formatBytes(progress.loaded)) : copy.save[opts.format];
@@ -243,7 +254,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
               </div>
             </div>
           </div>
-          {opts.format === 'mp4' && (
+          {showQuality && (
             <div className="chop-field">
               <div className="chop-row">
                 <span className="chop-label" id={`${uid}-quality`}>
@@ -257,6 +268,20 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                   ))}
                 </div>
               </div>
+            </div>
+          )}
+          {showAudioOption && (
+            <div className="chop-field">
+              <label className="chop-row" htmlFor={`${uid}-audio`}>
+                <span className="chop-label">{copy.includeAudio}</span>
+                <input
+                  id={`${uid}-audio`}
+                  type="checkbox"
+                  checked={opts.withAudio}
+                  disabled={running}
+                  onChange={(e) => setOpts((o) => ({ ...o, withAudio: e.target.checked }))}
+                />
+              </label>
             </div>
           )}
           <details className="chop-advanced">
@@ -312,26 +337,33 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           <>
             <strong className="chop-label">{copy.savedTitle}</strong>
             <ul className="chop-list" aria-label={copy.listAria}>
-              {items.map(({ id, plan, blob }) => {
+              {items.map(({ id, plan, blob, filename }) => {
                 const name = plan.title.trim() || copy.untitled;
-                const meta = [`@${plan.author}`, formatDuration(plan.duration_s), variantLabel(plan.variant, lang), formatBytes(blob.size)].filter(Boolean);
+                const badge = plan.format === 'photo' ? (plan.photos.length === 1 && !plan.with_audio ? 'IMG' : 'ZIP') : plan.format.toUpperCase();
+                const meta = [
+                  `@${plan.author}`,
+                  formatDuration(plan.duration_s),
+                  variantLabel(plan.variant, lang, plan.photos.length),
+                  plan.format === 'photo' && plan.with_audio ? copy.withAudioMeta : '',
+                  formatBytes(blob.size),
+                ].filter(Boolean);
                 return (
                   <li key={id} className="chop-item is-done">
                     <div className="chop-thumb" aria-hidden={!plan.cover_url}>
                       {plan.cover_url ? (
                         <img src={plan.cover_url} alt={copy.coverAlt(name)} referrerPolicy="no-referrer" loading="lazy" />
                       ) : (
-                        <span className="chop-thumb-ext">{plan.format.toUpperCase()}</span>
+                        <span className="chop-thumb-ext">{badge}</span>
                       )}
                     </div>
                     <div className="chop-item-body">
-                      <span className="chop-item-name" title={plan.filename}>
+                      <span className="chop-item-name" title={filename}>
                         {name}
                       </span>
                       <span className="chop-item-meta">{meta.join(' · ')}</span>
                     </div>
                     <div className="chop-item-actions">
-                      <button type="button" className="chop-save" onClick={() => triggerDownload(blob, plan.filename)} aria-label={copy.saveAgainAria(plan.filename)}>
+                      <button type="button" className="chop-save" onClick={() => triggerDownload(blob, filename)} aria-label={copy.saveAgainAria(filename)}>
                         {copy.saveAgain}
                       </button>
                     </div>

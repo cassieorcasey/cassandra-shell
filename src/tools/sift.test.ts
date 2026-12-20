@@ -1,19 +1,32 @@
 import { expect, test } from 'vitest';
 import {
+  detectImageExt,
   formatDuration,
+  formatPhotoMemberName,
+  imageMimeType,
   isRateLimitMessage,
   isRetryableStatus,
   looksLikeMedia,
   parseReply,
+  resolveOutputFilename,
   retryDelayMs,
+  SIFT_VERSION,
   siftErrorMessage,
   SiftFailure,
   tikwmUrl,
   variantLabel,
+  type SiftPlan,
 } from './sift';
 
 const bytes = (...n: number[]) => new Uint8Array(n);
 const MP4_HEAD = bytes(0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d);
+const JPG_HEAD = bytes(0xff, 0xd8, 0xff, 0xe0, 0, 0x10);
+const PNG_HEAD = bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+const WEBP_HEAD = bytes(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50);
+
+test('SIFT_VERSION matches Basalt 1.1.0', () => {
+  expect(SIFT_VERSION).toBe('Basalt 1.1.0');
+});
 
 test('looksLikeMedia accepts MP4 ftyp, and ID3 or MPEG frames only for audio', () => {
   expect(looksLikeMedia(MP4_HEAD, false)).toBe(true);
@@ -25,6 +38,48 @@ test('looksLikeMedia accepts MP4 ftyp, and ID3 or MPEG frames only for audio', (
   expect(looksLikeMedia(bytes(), true)).toBe(false);
 });
 
+test('detectImageExt recognizes JPEG, PNG, and WebP magic bytes only', () => {
+  expect(detectImageExt(JPG_HEAD)).toBe('jpg');
+  expect(detectImageExt(PNG_HEAD)).toBe('png');
+  expect(detectImageExt(WEBP_HEAD)).toBe('webp');
+  expect(detectImageExt(MP4_HEAD)).toBeNull();
+  expect(detectImageExt(new TextEncoder().encode('<html>'))).toBeNull();
+  expect(imageMimeType('jpg')).toBe('image/jpeg');
+  expect(imageMimeType('png')).toBe('image/png');
+  expect(imageMimeType('webp')).toBe('image/webp');
+  expect(formatPhotoMemberName(1, 'jpg')).toBe('001.jpg');
+  expect(formatPhotoMemberName(12, 'webp')).toBe('012.webp');
+});
+
+test('resolveOutputFilename saves single photo without audio directly as image', () => {
+  const basePlan: SiftPlan = {
+    canonical_url: 'https://www.tiktok.com/@a/photo/1',
+    video_id: '1',
+    provider: 'tikwm',
+    media_type: 'photo',
+    title: 'Single',
+    author: 'a',
+    duration_s: null,
+    cover_url: null,
+    variant: 'photo_album',
+    format: 'photo',
+    filename: 'a-1.zip',
+    media_url: 'https://example.org/1.jpg',
+    size: null,
+    photos: [{ index: 1, url: 'https://example.org/1.jpg' }],
+    audio_url: null,
+    with_audio: false,
+  };
+  expect(resolveOutputFilename(basePlan, 'jpg')).toBe('a-1.jpg');
+  expect(resolveOutputFilename({ ...basePlan, with_audio: true }, 'jpg')).toBe('a-1.zip');
+  expect(
+    resolveOutputFilename(
+      { ...basePlan, photos: [{ index: 1, url: 'https://example.org/1' }, { index: 2, url: 'https://example.org/2' }] },
+      'png',
+    ),
+  ).toBe('a-1.zip');
+});
+
 test('parseReply unwraps ok replies and throws typed failures', () => {
   expect(parseReply<{ a: number }>('{"ok":true,"value":{"a":1}}')).toEqual({ a: 1 });
   expect(() => parseReply('{"ok":false,"code":"E_PRIVATE","message":"x"}')).toThrowError(SiftFailure);
@@ -32,6 +87,11 @@ test('parseReply unwraps ok replies and throws typed failures', () => {
     parseReply('{"ok":false,"code":"E_PRIVATE","message":"x"}');
   } catch (err) {
     expect((err as SiftFailure).code).toBe('E_PRIVATE');
+  }
+  try {
+    parseReply('{"ok":false,"code":"E_FORMAT","message":"x"}');
+  } catch (err) {
+    expect((err as SiftFailure).code).toBe('E_FORMAT');
   }
   try {
     parseReply('{"ok":false,"code":"E_WHATEVER","message":"x"}');
@@ -68,10 +128,27 @@ test('formatDuration and variantLabel read well in both languages', () => {
   expect(variantLabel('mp4_hd', 'en')).toBe('HD');
   expect(variantLabel('mp4_nowm', 'id')).toBe('Tanpa watermark');
   expect(variantLabel('audio', 'en')).toBe('Original audio');
+  expect(variantLabel('photo_album', 'en', 1)).toBe('1 photo');
+  expect(variantLabel('photo_album', 'en', 4)).toBe('4 photos');
+  expect(variantLabel('photo_album', 'id', 4)).toBe('4 foto');
 });
 
 test('every error code has a message in English and Indonesian', () => {
-  for (const code of ['E_INPUT', 'E_PRIVATE', 'E_GEO', 'E_NOT_FOUND', 'E_SLIDESHOW', 'E_NO_AUDIO', 'E_PROVIDER', 'E_NETWORK', 'E_RATE', 'E_IO', 'E_TOO_BIG', 'E_CANCELLED'] as const) {
+  for (const code of [
+    'E_INPUT',
+    'E_FORMAT',
+    'E_PRIVATE',
+    'E_GEO',
+    'E_NOT_FOUND',
+    'E_SLIDESHOW',
+    'E_NO_AUDIO',
+    'E_PROVIDER',
+    'E_NETWORK',
+    'E_RATE',
+    'E_IO',
+    'E_TOO_BIG',
+    'E_CANCELLED',
+  ] as const) {
     expect(siftErrorMessage(code, 'en').length).toBeGreaterThan(5);
     expect(siftErrorMessage(code, 'id').length).toBeGreaterThan(5);
   }

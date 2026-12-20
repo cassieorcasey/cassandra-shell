@@ -1,20 +1,35 @@
+import { buildStoredZip, type ZipEntry } from './chop';
 import {
+  detectImageExt,
+  formatPhotoMemberName,
+  imageMimeType,
   isRateLimitMessage,
   isRetryableStatus,
   looksLikeMedia,
   MAX_BYTES,
+  MAX_IMAGE_PIXELS,
+  MAX_PHOTOS,
   MIN_GAP_MS,
   parseReply,
+  resolveOutputFilename,
   retryDelayMs,
   SiftFailure,
   tikwmUrl,
   TIKWM_TIMEOUT_MS,
+  type SiftImageExt,
+  type SiftMediaType,
   type SiftOptions,
   type SiftPlan,
 } from './sift';
 import type { FromSiftWorker, ToSiftWorker } from './sift.worker';
 
 export type SiftEngineStatus = 'loading' | 'ready' | 'failed';
+
+export interface DownloadResult {
+  blob: Blob;
+  filename: string;
+  withAudio: boolean;
+}
 
 interface Pending {
   resolve: (json: string) => void;
@@ -153,29 +168,54 @@ async function fetchTikwm(url: string, signal: AbortSignal): Promise<string> {
 }
 
 export async function resolveClip(input: string, opts: SiftOptions, signal: AbortSignal): Promise<SiftPlan> {
-  const { url } = parseReply<{ url: string; video_id: string | null }>(await call({ type: 'canonical', input }));
+  const { url } = parseReply<{ url: string; video_id: string | null; media_type: SiftMediaType | null }>(
+    await call({ type: 'canonical', input }),
+  );
   const payload = await fetchTikwm(url, signal);
   if (signal.aborted) throw aborted();
   return parseReply<SiftPlan>(await call({ type: 'plan', url, payload, opts }));
 }
 
-/** Unduh media dari CDN ke memori dengan progres; periksa ukuran dan tanda tangan berkas. */
-export async function downloadClip(
-  plan: SiftPlan,
-  onProgress: (loaded: number, total: number | null) => void,
+function readHead(chunks: Uint8Array<ArrayBuffer>[], length = 32): Uint8Array {
+  let needed = length;
+  let total = 0;
+  for (const c of chunks) total += c.byteLength;
+  needed = Math.min(length, total);
+  const head = new Uint8Array(needed);
+  for (let at = 0, i = 0; at < head.length; i++) {
+    const part = chunks[i].subarray(0, head.length - at);
+    head.set(part, at);
+    at += part.length;
+  }
+  return head;
+}
+
+function concatBytes(chunks: Uint8Array<ArrayBuffer>[], size: number): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
+async function fetchStream(
+  url: string,
+  maxBytes: number,
+  onChunk: (loaded: number, total: number | null) => void,
   signal: AbortSignal,
-): Promise<Blob> {
-  const audio = plan.format === 'mp3';
+): Promise<{ chunks: Uint8Array<ArrayBuffer>[]; size: number; total: number | null }> {
   let res: Response;
   try {
-    res = await fetch(plan.media_url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    res = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
   } catch {
     throw signal.aborted ? aborted() : new SiftFailure('E_NETWORK');
   }
   if (!res.ok || !res.body) throw new SiftFailure('E_IO');
   const header = res.headers.get('content-length');
   const total = header && /^\d{1,15}$/.test(header) ? Number(header) : null;
-  if (total !== null && total > MAX_BYTES) throw new SiftFailure('E_TOO_BIG');
+  if (total !== null && total > maxBytes) throw new SiftFailure('E_TOO_BIG');
 
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
@@ -185,21 +225,96 @@ export async function downloadClip(
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BYTES) throw new SiftFailure('E_TOO_BIG');
+      if (size > maxBytes) throw new SiftFailure('E_TOO_BIG');
       chunks.push(value as Uint8Array<ArrayBuffer>);
-      onProgress(size, total);
+      onChunk(size, total);
     }
   } catch (err) {
     void reader.cancel().catch(() => undefined);
     if (err instanceof SiftFailure) throw err;
     throw signal.aborted ? aborted() : new SiftFailure('E_IO');
   }
-  const head = new Uint8Array(Math.min(32, size));
-  for (let at = 0, i = 0; at < head.length; i++) {
-    const part = chunks[i].subarray(0, head.length - at);
-    head.set(part, at);
-    at += part.length;
+  if (!size || (total !== null && size !== total)) throw new SiftFailure('E_IO');
+  return { chunks, size, total };
+}
+
+async function verifyImageBytes(bytes: Uint8Array<ArrayBuffer>, ext: SiftImageExt): Promise<void> {
+  if (typeof createImageBitmap !== 'function') return;
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(new Blob([bytes], { type: imageMimeType(ext) }));
+    if (bitmap.width <= 0 || bitmap.height <= 0 || bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) {
+      throw new SiftFailure('E_IO');
+    }
+  } catch (err) {
+    if (err instanceof SiftFailure) throw err;
+    throw new SiftFailure('E_IO');
+  } finally {
+    bitmap?.close();
   }
-  if (!size || (total !== null && size !== total) || !looksLikeMedia(head, audio)) throw new SiftFailure('E_IO');
-  return new Blob(chunks, { type: audio ? 'audio/mpeg' : 'video/mp4' });
+}
+
+async function downloadAlbum(
+  plan: SiftPlan,
+  onProgress: (loaded: number, total: number | null) => void,
+  signal: AbortSignal,
+): Promise<DownloadResult> {
+  if (!plan.photos.length || plan.photos.length > MAX_PHOTOS) throw new SiftFailure('E_IO');
+  const entries: ZipEntry[] = [];
+  let remaining = MAX_BYTES;
+  let doneBytes = 0;
+  let firstExt: SiftImageExt | null = null;
+  let firstBytes: Uint8Array<ArrayBuffer> | null = null;
+
+  for (const photo of plan.photos) {
+    const stream = await fetchStream(photo.url, remaining, (loaded) => onProgress(doneBytes + loaded, null), signal);
+    const head = readHead(stream.chunks, 16);
+    const ext = detectImageExt(head);
+    if (!ext) throw new SiftFailure('E_IO');
+    const bytes = concatBytes(stream.chunks, stream.size);
+    await verifyImageBytes(bytes, ext);
+    if (!firstExt) {
+      firstExt = ext;
+      firstBytes = bytes;
+    }
+    entries.push({ name: formatPhotoMemberName(photo.index, ext), data: bytes });
+    doneBytes += stream.size;
+    remaining -= stream.size;
+  }
+
+  if (plan.with_audio && plan.audio_url) {
+    const stream = await fetchStream(plan.audio_url, remaining, (loaded) => onProgress(doneBytes + loaded, null), signal);
+    const head = readHead(stream.chunks, 32);
+    if (!looksLikeMedia(head, true)) throw new SiftFailure('E_IO');
+    const bytes = concatBytes(stream.chunks, stream.size);
+    entries.push({ name: 'audio.mp3', data: bytes });
+    doneBytes += stream.size;
+  }
+
+  if (plan.photos.length === 1 && !plan.with_audio && firstExt && firstBytes) {
+    const filename = resolveOutputFilename(plan, firstExt);
+    return { blob: new Blob([firstBytes], { type: imageMimeType(firstExt) }), filename, withAudio: false };
+  }
+
+  const zipBytes = buildStoredZip(entries);
+  return { blob: new Blob([zipBytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), filename: plan.filename, withAudio: plan.with_audio };
+}
+
+/** Unduh media (video/audio/album foto) dari CDN ke memori dengan progres; periksa ukuran dan tanda tangan berkas. */
+export async function downloadClip(
+  plan: SiftPlan,
+  onProgress: (loaded: number, total: number | null) => void,
+  signal: AbortSignal,
+): Promise<DownloadResult> {
+  if (plan.format === 'photo') return downloadAlbum(plan, onProgress, signal);
+
+  const audio = plan.format === 'mp3';
+  const { chunks } = await fetchStream(plan.media_url, MAX_BYTES, onProgress, signal);
+  const head = readHead(chunks, 32);
+  if (!looksLikeMedia(head, audio)) throw new SiftFailure('E_IO');
+  return {
+    blob: new Blob(chunks, { type: audio ? 'audio/mpeg' : 'video/mp4' }),
+    filename: plan.filename,
+    withAudio: false,
+  };
 }

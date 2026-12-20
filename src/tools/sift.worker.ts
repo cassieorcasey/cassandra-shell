@@ -4,7 +4,7 @@ import type { SiftOptions } from './sift';
 
 interface PyBridge {
   canonical_json(input: string): string;
-  plan_json(url: string, payload: string, fmt: string, quality: string, naming: string): string;
+  plan_json(url: string, payload: string, fmt: string, quality: string, naming: string, withAudio: boolean): string;
 }
 
 interface Pyodide {
@@ -69,6 +69,6 @@ ctx.onmessage = async ({ data }) => {
   const json =
     data.type === 'canonical'
       ? bridge.canonical_json(data.input)
-      : bridge.plan_json(data.url, data.payload, data.opts.format, data.opts.quality, data.opts.naming);
+      : bridge.plan_json(data.url, data.payload, data.opts.format, data.opts.quality, data.opts.naming, data.opts.withAudio);
   ctx.postMessage({ type: 'reply', id: data.id, json });
 };

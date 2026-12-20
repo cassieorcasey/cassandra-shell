@@ -1,9 +1,10 @@
-"""Sift (Basalt) core for the browser.
+"""Sift (Basalt 1.1.0) core for the browser.
 
-Salinan ringan dari cassieorcasey/sift (paket `tkdl`): validasi URL TikTok, parsing
-respons TikWM, pemilihan varian, dan penamaan berkas. Jaringan (fetch TikWM + unduh CDN)
-dikerjakan JavaScript karena Pyodide tidak punya soket; yang di sini hanya aturan murni,
-tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban berupa string JSON.
+Salinan ringan dari cassieorcasey/sift (paket `tkdl`): validasi URL TikTok (video,
+foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian,
+dan penamaan berkas. Jaringan (fetch TikWM + unduh CDN) dikerjakan JavaScript karena
+Pyodide tidak punya soket; yang di sini hanya aturan murni, tanpa `requests`, SQLite,
+atau FFmpeg. Semua jawaban berupa string JSON.
 """
 
 import json
@@ -14,6 +15,7 @@ from urllib.parse import urljoin, urlsplit
 HOSTS = ("tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com")
 SHORT_HOSTS = ("vm.tiktok.com", "vt.tiktok.com")
 BASE = "https://www.tikwm.com"
+MAX_PHOTOS = 100
 
 
 class SiftError(Exception):
@@ -35,7 +37,7 @@ def stem(meta, pattern):
 
 
 def canonical(value):
-    """Kembalikan (url, video_id). Tautan pendek diteruskan ke TikWM (id None)."""
+    """Kembalikan (url, post_id, media_type). Tautan pendek diteruskan ke TikWM (id & media_type None)."""
     value = (value or "").strip()
     url = value if "://" in value else "https://" + value
     try:
@@ -45,15 +47,15 @@ def canonical(value):
     except ValueError:
         valid = False
     if not valid or host not in HOSTS:
-        raise SiftError("E_INPUT", "Gunakan URL TikTok /@nama/video/ID atau tautan pendek TikTok.")
+        raise SiftError("E_INPUT", "Gunakan URL TikTok /@nama/video/ID, /@nama/photo/ID, atau tautan pendek TikTok.")
     path = parsed.path.rstrip("/")
     short = host in SHORT_HOSTS
-    match = re.fullmatch(r"/@([\w.-]+)/video/([0-9]{1,25})", path, re.ASCII)
+    match = re.fullmatch(r"/@([\w.-]+)/(video|photo)/([0-9]{1,25})", path, re.ASCII)
     if match and not short:
-        return "https://www.tiktok.com" + path, match[2]
+        return "https://www.tiktok.com" + path, match[3], match[2]
     if re.fullmatch(r"/[A-Za-z0-9_-]+" if short else r"/t/[A-Za-z0-9_-]+", path):
-        return "https://" + host + path, None
-    raise SiftError("E_INPUT", "Gunakan URL TikTok /@nama/video/ID atau tautan pendek TikTok.")
+        return "https://" + host + path, None, None
+    raise SiftError("E_INPUT", "Gunakan URL TikTok /@nama/video/ID, /@nama/photo/ID, atau tautan pendek TikTok.")
 
 
 def media_url(value):
@@ -90,36 +92,49 @@ def parse_tikwm(payload):
         raise failure(payload.get("msg", ""))
     try:
         data = payload["data"]
-        if data.get("images"):
-            raise SiftError("E_SLIDESHOW", "Slideshow tidak didukung.")
-        variants = []
-        for key, kind, size_key in (
-            ("play", "mp4_nowm", "size"),
-            ("hdplay", "mp4_hd", "hd_size"),
-            ("wmplay", "mp4_wm", "wm_size"),
-        ):
-            url = media_url(data.get(key))
-            if url and not (key == "hdplay" and variants and variants[0]["url"] == url):
-                size = data.get(size_key)
-                variants.append(
-                    {
-                        "kind": kind,
-                        "url": url,
-                        "size": size if isinstance(size, int) and size > 0 else None,
-                    }
-                )
+        variants, photos = [], []
+        images = data.get("images")
+        if images is not None and not isinstance(images, list):
+            raise ValueError()
+        if images:
+            for index, image in enumerate(images, 1):
+                url = media_url(image)
+                if not url:
+                    raise ValueError()
+                photos.append({"index": index, "url": url})
+        else:
+            for key, kind, size_key in (
+                ("play", "mp4_nowm", "size"),
+                ("hdplay", "mp4_hd", "hd_size"),
+                ("wmplay", "mp4_wm", "wm_size"),
+            ):
+                url = media_url(data.get(key))
+                if url and not (key == "hdplay" and variants and variants[0]["url"] == url):
+                    size = data.get(size_key)
+                    variants.append(
+                        {
+                            "kind": kind,
+                            "url": url,
+                            "size": size if isinstance(size, int) and size > 0 else None,
+                        }
+                    )
         video_id = str(data["id"])
         author = data["author"]["unique_id"]
-        if not variants or not video_id.isdecimal() or not isinstance(author, str) or not author:
+        if (not variants and not photos) or not video_id.isdecimal() or not isinstance(author, str) or not author:
             raise ValueError()
+        media_type = "photo" if photos else "video"
+        duration_raw = data.get("duration")
+        duration_s = int(duration_raw) if media_type == "video" and duration_raw is not None else None
         return {
             "id": video_id,
             "title": str(data.get("title") or ""),
             "author": author,
-            "duration_s": int(data["duration"]),
+            "duration_s": duration_s,
             "cover_url": media_url(data.get("cover")),
             "variants": variants,
             "audio_url": media_url(data.get("music")),
+            "media_type": media_type,
+            "photos": photos,
         }
     except SiftError:
         raise
@@ -132,27 +147,84 @@ def pick(meta, hd=False, watermark=False):
     return next((v for k in choices for v in meta["variants"] if v["kind"] == k), None)
 
 
-def plan(url, payload, fmt, quality, naming):
+def plan(url, payload, fmt, quality, naming, with_audio=False):
+    if fmt not in ("auto", "mp4", "mp3", "photo"):
+        raise SiftError("E_INPUT", "Format tidak dikenali.")
     meta = parse_tikwm(payload)
-    direct = meta["audio_url"] if fmt == "mp3" else None
+    target = ("photo" if meta["media_type"] == "photo" else "mp4") if fmt == "auto" else fmt
+
+    if target == "mp3":
+        direct = meta["audio_url"]
+        if not direct:
+            raise SiftError("E_NO_AUDIO", "TikWM tidak menyediakan audio untuk postingan ini.")
+        return {
+            "canonical_url": url,
+            "video_id": meta["id"],
+            "provider": "tikwm",
+            "media_type": meta["media_type"],
+            "title": meta["title"],
+            "author": meta["author"],
+            "duration_s": meta["duration_s"],
+            "cover_url": meta["cover_url"],
+            "variant": "audio",
+            "format": "mp3",
+            "filename": f"{stem(meta, naming)}.mp3",
+            "media_url": direct,
+            "size": None,
+            "photos": [],
+            "audio_url": direct,
+            "with_audio": False,
+        }
+
+    if target == "photo":
+        if meta["media_type"] != "photo":
+            raise SiftError("E_FORMAT", "Postingan ini adalah video, bukan album foto.")
+        if len(meta["photos"]) > MAX_PHOTOS:
+            raise SiftError("E_IO", "Jumlah foto melebihi batas.")
+        want_audio = bool(with_audio)
+        if want_audio and not meta["audio_url"]:
+            raise SiftError("E_NO_AUDIO", "Soundtrack album tidak tersedia.")
+        return {
+            "canonical_url": url,
+            "video_id": meta["id"],
+            "provider": "tikwm",
+            "media_type": "photo",
+            "title": meta["title"],
+            "author": meta["author"],
+            "duration_s": None,
+            "cover_url": meta["cover_url"] or meta["photos"][0]["url"],
+            "variant": "photo_album",
+            "format": "photo",
+            "filename": f"{stem(meta, naming)}.zip",
+            "media_url": meta["photos"][0]["url"],
+            "size": None,
+            "photos": meta["photos"],
+            "audio_url": meta["audio_url"] if want_audio else None,
+            "with_audio": want_audio,
+        }
+
+    if meta["media_type"] == "photo":
+        raise SiftError("E_FORMAT", "Postingan ini adalah album foto. Pilih Auto atau Foto.")
     variant = pick(meta, hd=quality == "hd", watermark=quality == "wm")
-    if fmt == "mp3" and not direct:
-        raise SiftError("E_NO_AUDIO", "TikWM tidak menyediakan audio untuk video ini.")
-    if fmt != "mp3" and not variant:
+    if not variant:
         raise SiftError("E_PROVIDER", "TikWM tidak memiliki varian ini. Coba pilihan lain.")
     return {
         "canonical_url": url,
         "video_id": meta["id"],
         "provider": "tikwm",
+        "media_type": "video",
         "title": meta["title"],
         "author": meta["author"],
         "duration_s": meta["duration_s"],
         "cover_url": meta["cover_url"],
-        "variant": "audio" if direct else variant["kind"],
-        "format": fmt,
-        "filename": f"{stem(meta, naming)}.{fmt}",
-        "media_url": direct or variant["url"],
-        "size": None if direct else variant["size"],
+        "variant": variant["kind"],
+        "format": "mp4",
+        "filename": f"{stem(meta, naming)}.mp4",
+        "media_url": variant["url"],
+        "size": variant["size"],
+        "photos": [],
+        "audio_url": None,
+        "with_audio": False,
     }
 
 
@@ -167,18 +239,18 @@ def _reply(fn):
 
 def canonical_json(value):
     def run():
-        url, video_id = canonical(value)
-        return {"url": url, "video_id": video_id}
+        url, video_id, media_type = canonical(value)
+        return {"url": url, "video_id": video_id, "media_type": media_type}
 
     return _reply(run)
 
 
-def plan_json(url, payload_text, fmt, quality, naming):
+def plan_json(url, payload_text, fmt, quality, naming, with_audio=False):
     def run():
         try:
             payload = json.loads(payload_text)
         except ValueError as e:
             raise SiftError("E_PROVIDER", "JSON TikWM tidak valid.") from e
-        return plan(url, payload, fmt, quality, naming)
+        return plan(url, payload, fmt, quality, naming, with_audio=with_audio)
 
     return _reply(run)

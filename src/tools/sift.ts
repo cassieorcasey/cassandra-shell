@@ -1,43 +1,60 @@
 import type { HomeLang } from '../lib/homeCopy';
 
-export const SIFT_VERSION = 'Basalt 1.0';
+export const SIFT_VERSION = 'Basalt 1.1.0';
 export const TIKWM_API = 'https://www.tikwm.com/api/';
 /** Batas ukuran unduhan, sama dengan `max_bytes` bawaan di repo Sift. */
 export const MAX_BYTES = 500_000_000;
+/** Batas jumlah foto per album, sama dengan `max_photos` bawaan di repo Sift. */
+export const MAX_PHOTOS = 100;
+/** Batas piksel per gambar, sama dengan `max_image_pixels` bawaan di repo Sift. */
+export const MAX_IMAGE_PIXELS = 50_000_000;
 /** TikWM membatasi satu permintaan per detik. */
 export const MIN_GAP_MS = 1100;
 export const RETRY_DELAYS_MS = [1000, 3000] as const;
 export const TIKWM_TIMEOUT_MS = 60_000;
 
-export type SiftFormat = 'mp4' | 'mp3';
+export type SiftMediaType = 'video' | 'photo';
+export type SiftFormat = 'auto' | 'mp4' | 'mp3' | 'photo';
 export type SiftQuality = 'nowm' | 'hd' | 'wm';
 export type SiftNaming = 'id' | 'title';
+export type SiftImageExt = 'jpg' | 'png' | 'webp';
+
+export interface SiftPhoto {
+  index: number;
+  url: string;
+}
 
 export interface SiftOptions {
   format: SiftFormat;
   quality: SiftQuality;
   naming: SiftNaming;
+  withAudio: boolean;
 }
 
-export const DEFAULTS: SiftOptions = { format: 'mp4', quality: 'nowm', naming: 'id' };
+export const DEFAULTS: SiftOptions = { format: 'auto', quality: 'nowm', naming: 'id', withAudio: false };
 
 export interface SiftPlan {
   canonical_url: string;
   video_id: string;
   provider: 'tikwm';
+  media_type: SiftMediaType;
   title: string;
   author: string;
   duration_s: number | null;
   cover_url: string | null;
-  variant: 'audio' | 'mp4_nowm' | 'mp4_hd' | 'mp4_wm';
-  format: SiftFormat;
+  variant: 'audio' | 'mp4_nowm' | 'mp4_hd' | 'mp4_wm' | 'photo_album';
+  format: 'mp4' | 'mp3' | 'photo';
   filename: string;
   media_url: string;
   size: number | null;
+  photos: SiftPhoto[];
+  audio_url: string | null;
+  with_audio: boolean;
 }
 
 export type SiftErrorCode =
   | 'E_INPUT'
+  | 'E_FORMAT'
   | 'E_PRIVATE'
   | 'E_GEO'
   | 'E_NOT_FOUND'
@@ -62,6 +79,7 @@ export type PyReply<T> = { ok: true; value: T } | { ok: false; code: string; mes
 
 const KNOWN_CODES: ReadonlySet<string> = new Set<SiftErrorCode>([
   'E_INPUT',
+  'E_FORMAT',
   'E_PRIVATE',
   'E_GEO',
   'E_NOT_FOUND',
@@ -115,17 +133,79 @@ export function looksLikeMedia(head: Uint8Array, audio: boolean): boolean {
   return id3 || frame;
 }
 
+/**
+ * Deteksi format foto (JPEG, PNG, WebP) dari magic bytes.
+ * Sama dengan `FORMATS` di `tkdl/photos.py` pada Sift Basalt 1.1.0.
+ */
+export function detectImageExt(head: Uint8Array): SiftImageExt | null {
+  if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'jpg';
+  if (
+    head.length >= 8 &&
+    head[0] === 0x89 &&
+    head[1] === 0x50 &&
+    head[2] === 0x4e &&
+    head[3] === 0x47 &&
+    head[4] === 0x0d &&
+    head[5] === 0x0a &&
+    head[6] === 0x1a &&
+    head[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  if (
+    head.length >= 12 &&
+    head[0] === 0x52 &&
+    head[1] === 0x49 &&
+    head[2] === 0x46 &&
+    head[3] === 0x46 &&
+    head[8] === 0x57 &&
+    head[9] === 0x45 &&
+    head[10] === 0x42 &&
+    head[11] === 0x50
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+export function imageMimeType(ext: SiftImageExt): string {
+  switch (ext) {
+    case 'png':
+      return 'image/png';
+    case 'webp':
+      return 'image/webp';
+    default:
+      return 'image/jpeg';
+  }
+}
+
+export function formatPhotoMemberName(index: number, ext: SiftImageExt): string {
+  return `${String(index).padStart(3, '0')}.${ext}`;
+}
+
+export function resolveOutputFilename(plan: SiftPlan, singleExt?: SiftImageExt): string {
+  if (plan.format === 'photo' && plan.photos.length === 1 && !plan.with_audio && singleExt) {
+    return plan.filename.replace(/\.zip$/i, `.${singleExt}`);
+  }
+  return plan.filename;
+}
+
 export function formatDuration(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '';
   const s = Math.round(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function variantLabel(variant: SiftPlan['variant'], lang: HomeLang): string {
+export function variantLabel(variant: SiftPlan['variant'], lang: HomeLang, photoCount?: number): string {
   const id = lang === 'id';
   switch (variant) {
     case 'audio':
       return id ? 'Audio asli' : 'Original audio';
+    case 'photo_album': {
+      const n = photoCount ?? 0;
+      if (n <= 1) return id ? '1 foto' : '1 photo';
+      return id ? `${n} foto` : `${n} photos`;
+    }
     case 'mp4_hd':
       return 'HD';
     case 'mp4_wm':
@@ -137,31 +217,33 @@ export function variantLabel(variant: SiftPlan['variant'], lang: HomeLang): stri
 
 const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
   en: {
-    E_INPUT: 'Paste a full TikTok link like tiktok.com/@name/video/123, or a short vm.tiktok.com link.',
-    E_PRIVATE: 'This video is private or has been removed.',
-    E_GEO: 'This video is not available in the provider’s region.',
-    E_NOT_FOUND: 'The provider could not find this video.',
-    E_SLIDESHOW: 'Photo slideshows are not supported, only videos.',
-    E_NO_AUDIO: 'No separate audio track for this video. Save the MP4 instead.',
-    E_PROVIDER: 'The download service sent a reply Sift could not use. Try again in a moment.',
-    E_NETWORK: 'Could not reach the download service. Check your connection and try again.',
-    E_RATE: 'The download service is busy. Wait a few seconds and try again.',
-    E_IO: 'The download was cut off or is not a valid media file. Try again.',
-    E_TOO_BIG: 'This file is larger than the 500 MB limit.',
+    E_INPUT: 'Paste a TikTok /video/ or /photo/ link, or a short vm.tiktok.com link.',
+    E_FORMAT: 'That format does not match this post. Pick Auto to detect it.',
+    E_PRIVATE: 'This post is private or has been removed.',
+    E_GEO: 'This post is not available in the provider’s region.',
+    E_NOT_FOUND: 'The provider could not find this post.',
+    E_SLIDESHOW: 'Photo slideshows are not supported in this mode.',
+    E_NO_AUDIO: 'No separate audio track for this post.',
+    E_PROVIDER: 'Provider returned an unusable reply. Try again shortly.',
+    E_NETWORK: 'Could not reach the download service. Check your connection.',
+    E_RATE: 'Provider is busy. Wait a few seconds and try again.',
+    E_IO: 'Download was cut off or invalid. Try again.',
+    E_TOO_BIG: 'This download exceeds the 500 MB limit.',
     E_CANCELLED: 'Cancelled.',
   },
   id: {
-    E_INPUT: 'Tempel tautan TikTok lengkap seperti tiktok.com/@nama/video/123, atau tautan pendek vm.tiktok.com.',
-    E_PRIVATE: 'Video ini privat atau sudah dihapus.',
-    E_GEO: 'Video ini tidak tersedia di wilayah penyedia layanan.',
-    E_NOT_FOUND: 'Penyedia layanan tidak menemukan video ini.',
-    E_SLIDESHOW: 'Slideshow foto belum didukung, hanya video.',
-    E_NO_AUDIO: 'Video ini tidak punya trek audio terpisah. Simpan MP4-nya saja.',
-    E_PROVIDER: 'Layanan unduh mengirim balasan yang tidak bisa dipakai Sift. Coba lagi sebentar lagi.',
-    E_NETWORK: 'Tidak bisa menjangkau layanan unduh. Periksa koneksi lalu coba lagi.',
-    E_RATE: 'Layanan unduh sedang sibuk. Tunggu beberapa detik lalu coba lagi.',
-    E_IO: 'Unduhan terputus atau bukan berkas media yang valid. Coba lagi.',
-    E_TOO_BIG: 'Berkas ini lebih besar dari batas 500 MB.',
+    E_INPUT: 'Tempel tautan TikTok /video/, /photo/, atau vm.tiktok.com.',
+    E_FORMAT: 'Format tidak cocok dengan postingan ini. Pilih Otomatis.',
+    E_PRIVATE: 'Postingan ini privat atau sudah dihapus.',
+    E_GEO: 'Postingan ini tidak tersedia di wilayah penyedia.',
+    E_NOT_FOUND: 'Penyedia tidak menemukan postingan ini.',
+    E_SLIDESHOW: 'Slideshow foto tidak didukung pada mode ini.',
+    E_NO_AUDIO: 'Postingan ini tidak punya trek audio terpisah.',
+    E_PROVIDER: 'Balasan penyedia tidak bisa dipakai. Coba lagi sebentar.',
+    E_NETWORK: 'Tidak bisa menjangkau layanan unduh. Periksa koneksi.',
+    E_RATE: 'Penyedia sedang sibuk. Tunggu beberapa detik lalu coba lagi.',
+    E_IO: 'Unduhan terputus atau tidak valid. Coba lagi.',
+    E_TOO_BIG: 'Unduhan melebihi batas 500 MB.',
     E_CANCELLED: 'Dibatalkan.',
   },
 };

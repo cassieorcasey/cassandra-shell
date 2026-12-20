@@ -88,7 +88,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       calculator: 'Scientific calculator powered by Python.',
       ideavault: 'Jot ideas fast and turn them into Markdown.',
       chop: 'Resize images, add a watermark, save as WebP.',
-      sift: 'Save a public TikTok as MP4 or MP3.',
+      sift: 'Save a public TikTok video, photo post, or audio.',
       vertex: 'Test ticket prices and overbooking risk.',
     },
     pillars: {
@@ -122,8 +122,8 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         format: 'CLI & Web',
       },
       sift: {
-        tagline: 'Save a public TikTok as MP4 or MP3.',
-        summary: 'Saves a public TikTok as MP4 or its original MP3 sound, right from your browser. Only the link goes to the download service.',
+        tagline: 'Save a public TikTok video, photo post, or audio.',
+        summary: 'Saves public TikTok videos (MP4), photo albums (image or ZIP with optional audio), or original MP3 sound directly in your browser.',
         domain: 'Media',
         format: 'CLI & Web',
       },
@@ -208,7 +208,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       calculator: 'Kalkulator ilmiah berbasis Python.',
       ideavault: 'Catat ide cepat lalu ubah jadi Markdown.',
       chop: 'Kecilkan gambar, beri tanda air, simpan ke WebP.',
-      sift: 'Simpan TikTok publik sebagai MP4 atau MP3.',
+      sift: 'Simpan video, foto, atau audio TikTok publik.',
       vertex: 'Simulasi harga tiket dan risiko overbooking.',
     },
     pillars: {
@@ -242,8 +242,8 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         format: 'CLI & Web',
       },
       sift: {
-        tagline: 'Simpan TikTok publik sebagai MP4 atau MP3.',
-        summary: 'Menyimpan TikTok publik sebagai MP4 atau suara aslinya (MP3) langsung dari browser. Hanya tautannya yang dikirim ke layanan unduh.',
+        tagline: 'Simpan video, foto, atau audio TikTok publik.',
+        summary: 'Menyimpan video (MP4), album foto (gambar atau ZIP dengan audio opsional), atau suara asli (MP3) TikTok publik langsung dari browser.',
         domain: 'Media',
         format: 'CLI & Web',
       },

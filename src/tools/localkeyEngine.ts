@@ -31,7 +31,7 @@ function start() {
     } else {
       const resolve = pending.get(data.id);
       pending.delete(data.id);
-      resolve?.(data.type === 'result' ? { value: data.value, entropyBits: data.entropyBits, strength: data.strength } : null);
+      resolve?.(data.type === 'result' ? data.result : null);
     }
   };
   w.onerror = () => {
@@ -52,14 +52,17 @@ export const subscribeEngine = (f: () => void) => {
 };
 export const engineStatus = () => status;
 
-export function generateKey(opts: Options): Promise<KeyResult | null> {
+function send(type: 'plan' | 'gen', opts: Options): Promise<KeyResult | null> {
   ensureEngine();
   const id = ++seq;
   return new Promise((resolve) => {
     pending.set(id, resolve);
-    worker!.postMessage({ type: 'gen', id, opts } satisfies ToWorker);
+    worker!.postMessage({ type, id, opts } satisfies ToWorker);
   });
 }
+
+export const planKey = (opts: Options): Promise<KeyResult | null> => send('plan', opts);
+export const generateKey = (opts: Options): Promise<KeyResult | null> => send('gen', opts);
 
 export function retryEngine() {
   worker?.terminate();

@@ -337,7 +337,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       dossierCta: 'Dossier',
       projectTaglines: {
         vertex: 'Dynamic pricing and stochastic overbooking capacity simulator.',
-        localkey: 'Offline password generator and entropy checker that rejects weak patterns.',
+        localkey: 'Offline password and EFF passphrase generator with exact entropy planning.',
         ideavault: 'Offline thought capture that turns rough fragments into Markdown and mind maps.',
         calculator: 'Scientific expression evaluator with its own Python parser and no eval().',
         chop: 'Adaptive WebP compression, batch resize, and editorial marks inside the browser.',
@@ -562,7 +562,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       dossierCta: 'Detail',
       projectTaglines: {
         vertex: 'Simulator dynamic pricing dan kapasitas overbooking stokastik.',
-        localkey: 'Pembuat password offline dan auditor entropi yang menolak pola lemah.',
+        localkey: 'Pembuat password dan frasa sandi EFF offline dengan perencana entropi presisi.',
         ideavault: 'Catatan cepat offline yang mengubah potongan ide jadi Markdown dan peta pikiran.',
         calculator: 'Kalkulator ilmiah dengan parser Python sendiri tanpa eval().',
         chop: 'Kompresi WebP adaptif, ubah ukuran massal, dan watermark di browser.',

@@ -84,7 +84,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       },
     },
     runnableTaglines: {
-      localkey: 'Generate a strong password offline.',
+      localkey: 'Generate passwords and passphrases offline.',
       calculator: 'Scientific calculator powered by Python.',
       ideavault: 'Jot ideas fast and turn them into Markdown.',
       chop: 'Adaptive WebP compression, resize, and watermarks.',
@@ -98,8 +98,8 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     },
     projectItems: {
       localkey: {
-        tagline: 'Make strong passwords right in your browser.',
-        summary: 'Creates and checks passwords offline in your browser—no data ever leaves your device.',
+        tagline: 'Make strong passwords and EFF passphrases offline.',
+        summary: 'Plans exact entropy and generates random passwords or EFF passphrases locally in your browser.',
         domain: 'Security',
         format: 'CLI & Web',
       },
@@ -204,7 +204,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       },
     },
     runnableTaglines: {
-      localkey: 'Buat kata sandi kuat secara offline.',
+      localkey: 'Buat kata sandi dan frasa sandi secara offline.',
       calculator: 'Kalkulator ilmiah berbasis Python.',
       ideavault: 'Catat ide cepat lalu ubah jadi Markdown.',
       chop: 'Kompresi WebP adaptif, ubah ukuran, dan tanda air.',
@@ -218,8 +218,8 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     },
     projectItems: {
       localkey: {
-        tagline: 'Buat kata sandi kuat langsung di browser.',
-        summary: 'Membuat dan mengecek kekuatan sandi secara offline di browser—data tidak pernah keluar dari perangkat.',
+        tagline: 'Buat kata sandi kuat dan frasa sandi EFF secara offline.',
+        summary: 'Merencanakan entropi presisi dan membuat sandi acak atau frasa sandi EFF langsung di browser.',
         domain: 'Keamanan',
         format: 'CLI & Web',
       },

@@ -1,0 +1,16 @@
+{
+  "wordlist_id": "eff",
+  "source_url": "https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt",
+  "source_version": "2016-07-18",
+  "license": "CC-BY-4.0",
+  "source_sha256_lf": "addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e",
+  "sha256": "88b84a5109d7f8973c6e964e024cfe8578d7f23a34a5d159577f6f2bec44071f",
+  "word_count": 7776,
+  "max_word_length": 9,
+  "changes": {
+    "drop-down": "dropdown",
+    "felt-tip": "felttip",
+    "t-shirt": "tshirt",
+    "yo-yo": "yoyotoy"
+  }
+}

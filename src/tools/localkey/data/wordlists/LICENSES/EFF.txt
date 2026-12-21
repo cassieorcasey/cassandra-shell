@@ -1,0 +1,9 @@
+Adapted from the Electronic Frontier Foundation, EFF Large Wordlist (2016).
+https://www.eff.org/dice
+https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+https://www.eff.org/copyright
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+LocalKey removed dice codes and converted drop-down to dropdown, felt-tip to
+felttip, t-shirt to tshirt and yo-yo to yoyotoy (yoyo already occurs).
+This adaptation preserves all 7776 choices. No endorsement implied.

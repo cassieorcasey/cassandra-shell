@@ -40,10 +40,10 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'localkey',
     name: 'LocalKey',
-    version: 'Chiper 0.1.0',
-    tagline: 'Generate a strong password right here.',
+    version: 'Chipper 1.0',
+    tagline: 'Generate passwords and passphrases with exact entropy.',
     folder: 'tools',
-    size: { w: 480, h: 680 },
+    size: { w: 480, h: 720 },
   },
   {
     id: 'calculator',

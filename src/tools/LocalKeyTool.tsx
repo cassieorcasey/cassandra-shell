@@ -1,8 +1,26 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getPresetById } from '../config/catalog';
 import type { HomeLang } from '../lib/homeCopy';
-import { clampLength, DEFAULTS, LENGTH_MAX, LENGTH_MIN, STRINGS, validate, type KeyResult, type Options } from './localkey';
-import { engineStatus, ensureEngine, generateKey, retryEngine, subscribeEngine } from './localkeyEngine';
+import {
+  clampLength,
+  clampTarget,
+  clampWords,
+  DEFAULTS,
+  LENGTH_MAX,
+  LENGTH_MIN,
+  SEPARATORS,
+  strengthEn,
+  STRINGS,
+  TARGET_MAX,
+  TARGET_MIN,
+  validate,
+  WORD_MAX,
+  WORD_MIN,
+  type KeyResult,
+  type Options,
+  type Separator,
+} from './localkey';
+import { engineStatus, ensureEngine, generateKey, planKey, retryEngine, subscribeEngine } from './localkeyEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
 const CHIPS = ['lowercase', 'uppercase', 'digits', 'symbols'] as const;
@@ -23,23 +41,30 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
     };
   });
   const [lenText, setLenText] = useState(() => String(opts.length));
-  const [nonce, setNonce] = useState(0);
-  const [out, setOut] = useState<{ result: KeyResult | null; failed: boolean }>({ result: null, failed: false });
+  const [wordsText, setWordsText] = useState(() => String(opts.words));
+  const [targetText, setTargetText] = useState(() => String(opts.targetBits));
+  const [planState, setPlanState] = useState<{ opts: Options; result: KeyResult | null; failed: boolean } | null>(null);
+  const [secretState, setSecretState] = useState<{ result: KeyResult | null; failed: boolean; busy: boolean }>({
+    result: null,
+    failed: false,
+    busy: false,
+  });
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const t = STRINGS[lang];
-  const latest = useRef(0);
+  const planSeq = useRef(0);
+  const genSeq = useRef(0);
 
   useEffect(() => ensureEngine(), []);
 
   const invalid = validate(opts);
   useEffect(() => {
-    if (invalid || status === 'failed') return;
-    // hanya jawaban permintaan terakhir yang ditampilkan (opsi bisa berubah sebelum Python menjawab)
-    const id = ++latest.current;
-    generateKey(opts).then((result) => {
-      if (id === latest.current) setOut({ result, failed: !result });
+    if (invalid || status !== 'ready') return;
+    const id = ++planSeq.current;
+    planKey(opts).then((result) => {
+      if (id === planSeq.current) setPlanState({ opts, result, failed: !result });
     });
-  }, [opts, nonce, invalid, status]);
+  }, [opts, invalid, status]);
 
   useEffect(() => {
     if (!copied) return;
@@ -47,23 +72,115 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  const set = <K extends keyof Options>(k: K, v: Options[K]) => setOpts((o) => ({ ...o, [k]: v }));
+  useEffect(() => {
+    if (!copyError) return;
+    const timer = window.setTimeout(() => setCopyError(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copyError]);
+
+  const clearSecret = () => {
+    genSeq.current += 1;
+    setSecretState({ result: null, failed: false, busy: false });
+    setCopied(false);
+    setCopyError(false);
+  };
+
+  const set = <K extends keyof Options>(k: K, v: Options[K]) => {
+    if (opts[k] === v) return;
+    clearSecret();
+    setOpts((o) => ({ ...o, [k]: v }));
+  };
+
   const setLength = (n: number) => {
     const len = clampLength(n);
     setLenText(String(len));
     set('length', len);
   };
+  const setWords = (n: number) => {
+    const words = clampWords(n);
+    setWordsText(String(words));
+    set('words', words);
+  };
+  const setTarget = (n: number) => {
+    const targetBits = clampTarget(n);
+    setTargetText(String(targetBits));
+    set('targetBits', targetBits);
+  };
 
-  const ok = !invalid && !out.failed && !!out.result && status === 'ready';
-  const value = status === 'failed' ? '' : ok ? out.result!.value : invalid ? '' : t.loading;
+  const handleGenerate = () => {
+    if (invalid || status !== 'ready' || !canGenerate) return;
+    const id = ++genSeq.current;
+    setCopied(false);
+    setCopyError(false);
+    setSecretState({ result: null, failed: false, busy: true });
+    generateKey(opts).then((result) => {
+      if (id === genSeq.current) setSecretState({ result, failed: !result, busy: false });
+    });
+  };
+
+  const currentPlan = planState?.opts === opts ? planState : null;
+  const plan = currentPlan?.result ?? null;
+  const planFailed = !!currentPlan?.failed;
+  const canGenerate = !invalid && status === 'ready' && !planFailed && !!plan?.ok;
+
+  const secretOk =
+    !invalid &&
+    status === 'ready' &&
+    !secretState.busy &&
+    !secretState.failed &&
+    !!secretState.result?.ok &&
+    typeof secretState.result.value === 'string';
+  const value = status === 'failed' || invalid ? '' : secretOk ? secretState.result!.value! : status === 'loading' ? t.loading : '';
+
   const copy = async () => {
-    if (!ok) return;
+    if (!secretOk || !secretState.result?.value) return;
     try {
-      await navigator.clipboard.writeText(out.result!.value);
+      await navigator.clipboard.writeText(secretState.result.value);
+      setCopyError(false);
       setCopied(true);
     } catch {
+      setCopied(false);
+      setCopyError(true);
     }
   };
+
+  const errorText = (() => {
+    if (invalid) return t[invalid];
+    if (planFailed || secretState.failed) return t.other;
+    if (plan && !plan.ok) return plan.kind !== 'accepted' ? t[plan.kind] : t.other;
+    if (secretState.result && !secretState.result.ok) return secretState.result.kind !== 'accepted' ? t[secretState.result.kind] : t.other;
+    return null;
+  })();
+
+  const strength = plan?.strength ? strengthEn(plan.strength) : null;
+  const metaParts: string[] = [];
+  if (plan?.ok) {
+    if (typeof plan.length === 'number') metaParts.push(String(plan.length));
+    if (typeof plan.size === 'number') metaParts.push(`${t.pool} ${plan.size}`);
+    if (typeof plan.penalty === 'number' && Math.abs(plan.penalty) >= 0.01) metaParts.push(`${t.penalty} -${plan.penalty.toFixed(2)}`);
+    if (typeof plan.extra === 'number' && plan.extra >= 0.01) metaParts.push(`${t.extra} +${plan.extra.toFixed(2)}`);
+  }
+
+  const sliderKind = opts.policy === 'target' ? 'target' : opts.mode === 'phrase' ? 'words' : 'length';
+  const sliderId = sliderKind === 'target' ? 'lk-target' : sliderKind === 'words' ? 'lk-words' : 'lk-len';
+  const sliderLabel = sliderKind === 'target' ? t.target : sliderKind === 'words' ? t.words : t.length;
+  const sliderMin = sliderKind === 'target' ? TARGET_MIN : sliderKind === 'words' ? WORD_MIN : LENGTH_MIN;
+  const sliderMax = sliderKind === 'target' ? TARGET_MAX : sliderKind === 'words' ? WORD_MAX : LENGTH_MAX;
+  const sliderValue = sliderKind === 'target' ? opts.targetBits : sliderKind === 'words' ? opts.words : opts.length;
+  const sliderText = sliderKind === 'target' ? targetText : sliderKind === 'words' ? wordsText : lenText;
+  const sliderFill = `${((sliderValue - sliderMin) / (sliderMax - sliderMin)) * 100}%`;
+  const onSliderText = (next: string) => {
+    if (sliderKind === 'target') setTargetText(next);
+    else if (sliderKind === 'words') setWordsText(next);
+    else setLenText(next);
+  };
+  const onSliderCommit = (next: number) => {
+    if (sliderKind === 'target') setTarget(next);
+    else if (sliderKind === 'words') setWords(next);
+    else setLength(next);
+  };
+
+  const sepLabel = (s: Separator) => (s === ' ' ? t.sepSpace : s);
 
   return (
     <div className="lk-scroll">
@@ -72,19 +189,27 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
         lang={lang}
         onSubmit={(e) => {
           e.preventDefault();
-          setNonce((n) => n + 1);
+          handleGenerate();
         }}
       >
         <div className="lk-row">
           <span className="lk-label" id="lk-out-label">
-            {t.password}
+            {opts.mode === 'phrase' ? t.passphrase : t.password}
           </span>
         </div>
-        <div className={status === 'loading' && !invalid ? 'lk-out is-loading' : 'lk-out'}>
+        <div className={(status === 'loading' && !invalid) || secretState.busy ? 'lk-out is-loading' : !secretOk ? 'lk-out is-empty' : 'lk-out'}>
           <output className="lk-value" aria-labelledby="lk-out-label" aria-live="polite">
             {value}
           </output>
-          <button type="button" className="lk-copy" onClick={copy} disabled={!ok} data-copied={copied || undefined} aria-label={copied ? t.copied : t.copy} title={copied ? t.copied : t.copy}>
+          <button
+            type="button"
+            className="lk-copy"
+            onClick={copy}
+            disabled={!secretOk}
+            data-copied={copied || undefined}
+            aria-label={copied ? t.copied : t.copy}
+            title={copied ? t.copied : t.copy}
+          >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
               {copied ? (
                 <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -97,6 +222,7 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
             </svg>
           </button>
         </div>
+
         {status === 'failed' ? (
           <p className="lk-status lk-error">
             {t.loadFailed}{' '}
@@ -104,75 +230,140 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
               {t.tryAgain}
             </button>
           </p>
-        ) : invalid || out.failed ? (
+        ) : copyError ? (
           <p className="lk-status lk-error" role="alert">
-            {t[invalid ?? 'other']}
+            {t.copyFailed}
+          </p>
+        ) : errorText ? (
+          <p className="lk-status lk-error" role="alert">
+            {errorText}
           </p>
         ) : (
-          <p className="lk-status lk-meter">
-            {ok ? (
-              <>
-                {t.entropy} <b>{out.result!.entropyBits.toFixed(1)}</b> {t.bits} · <span className={`lk-strength is-${out.result!.strength}`}>{t[out.result!.strength]}</span>
-              </>
-            ) : (
-              t.idle
-            )}
-          </p>
+          <div className="lk-status lk-meter">
+            <p>
+              {plan?.ok && typeof plan.entropyBits === 'number' && strength ? (
+                <>
+                  {t.entropy} <b>{plan.entropyBits.toFixed(1)}</b> {t.bits} · <span className={`lk-strength is-${strength}`}>{t[strength]}</span>
+                </>
+              ) : status === 'loading' ? (
+                t.loading
+              ) : (
+                t.idle
+              )}
+            </p>
+            {metaParts.length > 0 && <p className="lk-meta">{metaParts.join(' · ')}</p>}
+          </div>
         )}
 
+        <div className="lk-row lk-seg-row">
+          <span className="lk-label">{t.mode}</span>
+          <div className="lk-lang" role="group" aria-label={t.mode}>
+            <button type="button" aria-pressed={opts.mode === 'random'} onClick={() => set('mode', 'random')}>
+              {t.random}
+            </button>
+            <button type="button" aria-pressed={opts.mode === 'phrase'} onClick={() => set('mode', 'phrase')}>
+              {t.phrase}
+            </button>
+          </div>
+        </div>
+
+        <div className="lk-row lk-seg-row">
+          <span className="lk-label">{t.policy}</span>
+          <div className="lk-lang" role="group" aria-label={t.policy}>
+            <button type="button" aria-pressed={opts.policy === 'fixed'} onClick={() => set('policy', 'fixed')}>
+              {t.fixed}
+            </button>
+            <button type="button" aria-pressed={opts.policy === 'target'} onClick={() => set('policy', 'target')}>
+              {t.target}
+            </button>
+          </div>
+        </div>
+
         <div className="lk-row">
-          <label className="lk-label" htmlFor="lk-len">
-            {t.length}
+          <label className="lk-label" htmlFor={sliderId}>
+            {sliderLabel}
           </label>
           <input
             className="lk-len-num"
             type="number"
             inputMode="numeric"
-            min={LENGTH_MIN}
-            max={LENGTH_MAX}
-            value={lenText}
-            aria-label={t.length}
-            onChange={(e) => setLenText(e.target.value)}
-            onBlur={() => setLength(parseInt(lenText, 10))}
+            min={sliderMin}
+            max={sliderMax}
+            value={sliderText}
+            aria-label={sliderLabel}
+            onChange={(e) => onSliderText(e.target.value)}
+            onBlur={() => onSliderCommit(parseInt(sliderText, 10))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                setLength(parseInt(lenText, 10));
+                onSliderCommit(parseInt(sliderText, 10));
               }
             }}
           />
         </div>
         <input
-          id="lk-len"
+          id={sliderId}
           className="lk-range"
           type="range"
-          min={LENGTH_MIN}
-          max={LENGTH_MAX}
-          value={opts.length}
-          onChange={(e) => setLength(Number(e.target.value))}
-          style={{ '--fill': `${((opts.length - LENGTH_MIN) / (LENGTH_MAX - LENGTH_MIN)) * 100}%` } as React.CSSProperties}
+          min={sliderMin}
+          max={sliderMax}
+          value={sliderValue}
+          onChange={(e) => onSliderCommit(Number(e.target.value))}
+          style={{ '--fill': sliderFill } as React.CSSProperties}
         />
 
-        <fieldset className="lk-chips">
-          <legend className="lk-label">{t.characters}</legend>
-          {CHIPS.map((k) => (
-            <label key={k} className="lk-chip">
-              <input type="checkbox" name={k} checked={opts[k]} onChange={(e) => set(k, e.target.checked)} />
-              <span>{t[k]}</span>
+        {opts.mode === 'random' ? (
+          <>
+            <fieldset className="lk-chips">
+              <legend className="lk-label">{t.characters}</legend>
+              {CHIPS.map((k) => (
+                <label key={k} className="lk-chip">
+                  <input type="checkbox" name={k} checked={opts[k]} onChange={(e) => set(k, e.target.checked)} />
+                  <span>{t[k]}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <label className="lk-switch">
+              <input type="checkbox" role="switch" checked={opts.excludeAmbiguous} onChange={(e) => set('excludeAmbiguous', e.target.checked)} />
+              <span>{t.avoid}</span>
             </label>
-          ))}
-        </fieldset>
+            <label className="lk-switch">
+              <input type="checkbox" role="switch" checked={opts.requireEach} onChange={(e) => set('requireEach', e.target.checked)} />
+              <span>{t.requireEach}</span>
+            </label>
+          </>
+        ) : (
+          <>
+            <div className="lk-row lk-seg-row">
+              <span className="lk-label">{t.separator}</span>
+              <div className="lk-lang" role="group" aria-label={t.separator}>
+                {SEPARATORS.map((s) => (
+                  <button key={s} type="button" aria-pressed={opts.separator === s} onClick={() => set('separator', s)}>
+                    {sepLabel(s)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="lk-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={opts.capitalization === 'random-initial'}
+                onChange={(e) => set('capitalization', e.target.checked ? 'random-initial' : 'none')}
+              />
+              <span>{t.capitalize}</span>
+            </label>
+          </>
+        )}
 
         <label className="lk-switch">
-          <input type="checkbox" role="switch" checked={opts.excludeAmbiguous} onChange={(e) => set('excludeAmbiguous', e.target.checked)} />
-          <span>{t.avoid}</span>
-        </label>
-        <label className="lk-switch">
-          <input type="checkbox" role="switch" checked={opts.requireEach} onChange={(e) => set('requireEach', e.target.checked)} />
-          <span>{t.requireEach}</span>
+          <input type="checkbox" role="switch" checked={opts.strict} onChange={(e) => set('strict', e.target.checked)} />
+          <span>{t.strict}</span>
         </label>
 
-        <button type="submit" className="lk-go" disabled={!!invalid || status !== 'ready'}>
+        <button type="submit" className="lk-go" disabled={!canGenerate || secretState.busy}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
             <path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

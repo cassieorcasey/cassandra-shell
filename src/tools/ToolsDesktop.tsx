@@ -382,18 +382,23 @@ export function ToolsDesktop() {
   const minimizeWin = useCallback(
     (key: number) => {
       setDesk((d) => {
-        const nextWs = d.ws.map((w) => (w.key === key && !w.closing ? { ...w, minimized: true } : w));
+        const { rects } = placeWins(d.ws, { vp, mobile });
+        const nextWs = d.ws.map((w) => (w.key === key && !w.closing ? { ...w, minimized: true, frozen: rects.get(w.key) } : w));
         return normalize({ ...d, ws: nextWs }, mobile);
       });
     },
-    [mobile],
+    [vp, mobile],
   );
 
   const restoreWin = useCallback(
-    (key: number) => {
+    (key: number, fromEl?: Element | null) => {
+      const r = fromEl?.getBoundingClientRect();
+      const restoreOrigin: Rect | null = r && r.width > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
       setDesk((d0) => {
         const z = ++zSeq.current;
-        const nextWs = d0.ws.map((w) => (w.key === key ? { ...w, minimized: false, z } : w));
+        const nextWs = d0.ws.map((w) =>
+          w.key === key ? { ...w, minimized: false, frozen: undefined, origin: restoreOrigin ?? w.origin, z } : w,
+        );
         return normalize({ ...d0, ws: nextWs }, mobile, key);
       });
     },
@@ -634,6 +639,7 @@ export function ToolsDesktop() {
         {wins.map((w) => (
           <ToolWindowFor
             key={w.key}
+            winKey={w.key}
             win={w.win}
             lang={lang}
             presetId={w.presetId}
@@ -690,7 +696,8 @@ export function ToolsDesktop() {
               key={mw.key}
               type="button"
               className="dock-min-btn"
-              onClick={() => restoreWin(mw.key)}
+              data-dock-win={mw.key}
+              onClick={(e) => restoreWin(mw.key, e.currentTarget)}
               aria-label={labCopy.dock.restore(label)}
               title={labCopy.dock.restore(label)}
             >
@@ -734,6 +741,7 @@ export function ToolsDesktop() {
 }
 
 function ToolWindowFor({
+  winKey,
   win,
   lang,
   presetId,
@@ -756,6 +764,7 @@ function ToolWindowFor({
   onExited,
   onRun,
 }: {
+  winKey: number;
   z: number;
   vp: { w: number; h: number };
   movable: boolean;
@@ -782,6 +791,7 @@ function ToolWindowFor({
   const toolId = win.kind === 'app' ? win.id : 'projects';
   const runtime = useWorkerStatus(toolId);
   const common = {
+    winKey,
     lang,
     rect,
     origin,

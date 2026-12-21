@@ -247,9 +247,7 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
                 </>
               ) : status === 'loading' ? (
                 t.loading
-              ) : (
-                t.idle
-              )}
+              ) : null}
             </p>
             {metaParts.length > 0 && <p className="lk-meta">{metaParts.join(' · ')}</p>}
           </div>

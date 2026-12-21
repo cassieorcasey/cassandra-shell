@@ -1,5 +1,6 @@
 import { buildStoredZip, type ZipEntry } from './chop';
 import {
+  computeAlbumFingerprint,
   detectImageExt,
   formatPhotoMemberName,
   imageMimeType,
@@ -13,9 +14,11 @@ import {
   parseReply,
   resolveOutputFilename,
   retryDelayMs,
+  sha256Hex,
   SiftFailure,
   tikwmUrl,
   TIKWM_TIMEOUT_MS,
+  type SiftHistoryMember,
   type SiftImageExt,
   type SiftMediaType,
   type SiftOptions,
@@ -29,6 +32,9 @@ export interface DownloadResult {
   blob: Blob;
   filename: string;
   withAudio: boolean;
+  sha256: string;
+  contentSha256: string;
+  members: SiftHistoryMember[];
 }
 
 interface Pending {
@@ -261,10 +267,12 @@ async function downloadAlbum(
 ): Promise<DownloadResult> {
   if (!plan.photos.length || plan.photos.length > MAX_PHOTOS) throw new SiftFailure('E_IO');
   const entries: ZipEntry[] = [];
+  const members: SiftHistoryMember[] = [];
   let remaining = MAX_BYTES;
   let doneBytes = 0;
   let firstExt: SiftImageExt | null = null;
   let firstBytes: Uint8Array<ArrayBuffer> | null = null;
+  let firstHash = '';
 
   for (const photo of plan.photos) {
     const stream = await fetchStream(photo.url, remaining, (loaded) => onProgress(doneBytes + loaded, null), signal);
@@ -273,11 +281,15 @@ async function downloadAlbum(
     if (!ext) throw new SiftFailure('E_IO');
     const bytes = concatBytes(stream.chunks, stream.size);
     await verifyImageBytes(bytes, ext);
+    const hash = await sha256Hex(bytes);
+    const name = formatPhotoMemberName(photo.index, ext);
     if (!firstExt) {
       firstExt = ext;
       firstBytes = bytes;
+      firstHash = hash;
     }
-    entries.push({ name: formatPhotoMemberName(photo.index, ext), data: bytes });
+    entries.push({ name, data: bytes });
+    members.push({ name, role: 'photo', bytes: stream.size, sha256: hash });
     doneBytes += stream.size;
     remaining -= stream.size;
   }
@@ -287,20 +299,39 @@ async function downloadAlbum(
     const head = readHead(stream.chunks, 32);
     if (!looksLikeMedia(head, true)) throw new SiftFailure('E_IO');
     const bytes = concatBytes(stream.chunks, stream.size);
+    const hash = await sha256Hex(bytes);
     entries.push({ name: 'audio.mp3', data: bytes });
+    members.push({ name: 'audio.mp3', role: 'audio', bytes: stream.size, sha256: hash });
     doneBytes += stream.size;
   }
 
+  const contentSha256 = await computeAlbumFingerprint(members);
+
   if (plan.photos.length === 1 && !plan.with_audio && firstExt && firstBytes) {
     const filename = resolveOutputFilename(plan, firstExt);
-    return { blob: new Blob([firstBytes], { type: imageMimeType(firstExt) }), filename, withAudio: false };
+    return {
+      blob: new Blob([firstBytes], { type: imageMimeType(firstExt) }),
+      filename,
+      withAudio: false,
+      sha256: firstHash,
+      contentSha256,
+      members,
+    };
   }
 
   const zipBytes = buildStoredZip(entries);
-  return { blob: new Blob([zipBytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), filename: plan.filename, withAudio: plan.with_audio };
+  const zipHash = await sha256Hex(zipBytes);
+  return {
+    blob: new Blob([zipBytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }),
+    filename: plan.filename,
+    withAudio: plan.with_audio,
+    sha256: zipHash,
+    contentSha256,
+    members: [...members, { name: plan.filename, role: 'archive', bytes: zipBytes.byteLength, sha256: zipHash }],
+  };
 }
 
-/** Unduh media (video/audio/album foto) dari CDN ke memori dengan progres; periksa ukuran dan tanda tangan berkas. */
+/** Unduh media (video/audio/album foto) dari CDN ke memori dengan progres; periksa ukuran, tanda tangan berkas, dan SHA-256. */
 export async function downloadClip(
   plan: SiftPlan,
   onProgress: (loaded: number, total: number | null) => void,
@@ -309,12 +340,22 @@ export async function downloadClip(
   if (plan.format === 'photo') return downloadAlbum(plan, onProgress, signal);
 
   const audio = plan.format === 'mp3';
-  const { chunks } = await fetchStream(plan.media_url, MAX_BYTES, onProgress, signal);
+  const { chunks, size } = await fetchStream(plan.media_url, MAX_BYTES, onProgress, signal);
   const head = readHead(chunks, 32);
   if (!looksLikeMedia(head, audio)) throw new SiftFailure('E_IO');
+  const bytes = concatBytes(chunks, size);
+  const hash = await sha256Hex(bytes);
   return {
-    blob: new Blob(chunks, { type: audio ? 'audio/mpeg' : 'video/mp4' }),
+    blob: new Blob([bytes], { type: audio ? 'audio/mpeg' : 'video/mp4' }),
     filename: plan.filename,
     withAudio: false,
+    sha256: hash,
+    contentSha256: hash,
+    members: [{ name: plan.filename, role: audio ? 'audio' : 'video', bytes: size, sha256: hash }],
   };
+}
+
+export async function verifyBlobSha256(blob: Blob, expectedSha256: string): Promise<boolean> {
+  const actual = await sha256Hex(await blob.arrayBuffer());
+  return actual === expectedSha256.toLowerCase();
 }

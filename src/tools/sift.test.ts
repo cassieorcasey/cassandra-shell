@@ -1,20 +1,32 @@
 import { expect, test } from 'vitest';
 import {
+  albumFingerprintPayload,
+  computeAlbumFingerprint,
+  DEFAULTS,
   detectImageExt,
+  filterHistory,
   formatDuration,
   formatPhotoMemberName,
+  formatShortHash,
+  HISTORY_KEY,
   imageMimeType,
   isRateLimitMessage,
   isRetryableStatus,
   looksLikeMedia,
+  matchesHistoryEntry,
+  nextKeepFilename,
+  parseHistory,
   parseReply,
+  previewOptionsKey,
   resolveOutputFilename,
   retryDelayMs,
+  sha256Hex,
   SIFT_VERSION,
   siftErrorMessage,
   SiftFailure,
   tikwmUrl,
   variantLabel,
+  type SiftHistoryEntry,
   type SiftPlan,
 } from './sift';
 
@@ -24,8 +36,34 @@ const JPG_HEAD = bytes(0xff, 0xd8, 0xff, 0xe0, 0, 0x10);
 const PNG_HEAD = bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
 const WEBP_HEAD = bytes(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50);
 
-test('SIFT_VERSION matches Basalt 1.1.0', () => {
-  expect(SIFT_VERSION).toBe('Basalt 1.1.0');
+const sampleEntry = (over: Partial<SiftHistoryEntry> = {}): SiftHistoryEntry => ({
+  id: 1,
+  media_id: '123',
+  canonical_url: 'https://www.tiktok.com/@alice/video/123',
+  title: 'Hello world',
+  author: 'alice',
+  media_type: 'video',
+  format: 'mp4',
+  variant: 'mp4_nowm',
+  filename: 'alice-123.mp4',
+  bytes: 1024,
+  sha256: 'abcdef0123456789abcdef0123456789',
+  content_sha256: 'abcdef0123456789abcdef0123456789',
+  photo_count: 0,
+  with_audio: false,
+  quality: 'nowm',
+  naming: 'id',
+  duration_s: 12,
+  cover_url: null,
+  created_at: '2026-12-21T09:00:00.000Z',
+  files: [{ name: 'alice-123.mp4', role: 'video', bytes: 1024, sha256: 'abcdef0123456789abcdef0123456789' }],
+  ...over,
+});
+
+test('SIFT_VERSION matches Basalt 1.2.0 and uses scoped history storage key', () => {
+  expect(SIFT_VERSION).toBe('Basalt 1.2.0');
+  expect(HISTORY_KEY).toBe('tools.sift.history');
+  expect(DEFAULTS.duplicate).toBe('auto');
 });
 
 test('looksLikeMedia accepts MP4 ftyp, and ID3 or MPEG frames only for audio', () => {
@@ -78,6 +116,51 @@ test('resolveOutputFilename saves single photo without audio directly as image',
       'png',
     ),
   ).toBe('a-1.zip');
+});
+
+test('nextKeepFilename adds numeric suffixes case-insensitively', () => {
+  expect(nextKeepFilename('alice-123.mp4', [])).toBe('alice-123.mp4');
+  expect(nextKeepFilename('alice-123.mp4', ['ALICE-123.mp4'])).toBe('alice-123-1.mp4');
+  expect(nextKeepFilename('alice-123.mp4', ['alice-123.mp4', 'alice-123-1.mp4'])).toBe('alice-123-2.mp4');
+});
+
+test('sha256Hex and album fingerprint produce deterministic digests excluding archive member', async () => {
+  const h = await sha256Hex(new TextEncoder().encode('abc'));
+  expect(h).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+
+  const members = [
+    { name: '001.jpg', role: 'photo' as const, bytes: 10, sha256: 'aa' },
+    { name: 'album.zip', role: 'archive' as const, bytes: 99, sha256: 'zz' },
+  ];
+  expect(albumFingerprintPayload(members)).toBe('[{"bytes":10,"name":"001.jpg","role":"photo","sha256":"aa"}]');
+  expect(await computeAlbumFingerprint(members)).toBe(await computeAlbumFingerprint([members[0]]));
+});
+
+test('matchesHistoryEntry, filterHistory, parseHistory, and previewOptionsKey work as expected', () => {
+  const entry = sampleEntry();
+  expect(matchesHistoryEntry(entry, '123', DEFAULTS, 'video')).toBe(true);
+  expect(matchesHistoryEntry(entry, '123', { ...DEFAULTS, quality: 'hd' }, 'video')).toBe(false);
+  expect(matchesHistoryEntry(entry, '123', { ...DEFAULTS, format: 'mp3' }, 'video')).toBe(false);
+  expect(matchesHistoryEntry(entry, '999', DEFAULTS, 'video')).toBe(false);
+
+  const photo = sampleEntry({ id: 2, media_id: '456', media_type: 'photo', format: 'photo', title: 'Sunset', author: 'bob', with_audio: true });
+  expect(matchesHistoryEntry(photo, '456', { ...DEFAULTS, format: 'photo', withAudio: true }, 'photo')).toBe(true);
+  expect(matchesHistoryEntry(photo, '456', { ...DEFAULTS, format: 'photo', withAudio: false }, 'photo')).toBe(false);
+
+  expect(filterHistory([entry, photo], 'sunset', 'all').map((e) => e.id)).toEqual([2]);
+  expect(filterHistory([entry, photo], '', 'mp4').map((e) => e.id)).toEqual([1]);
+  expect(filterHistory([entry, photo], '456', 'photo').map((e) => e.id)).toEqual([2]);
+
+  expect(parseHistory('not-json')).toEqual([]);
+  expect(parseHistory(JSON.stringify([entry, { bad: true }])).map((e) => e.id)).toEqual([1]);
+
+  expect(previewOptionsKey(' https://tiktok.com/@a/video/1 ', DEFAULTS)).toBe(
+    previewOptionsKey('https://tiktok.com/@a/video/1', { ...DEFAULTS, duplicate: 'keep' }),
+  );
+  expect(previewOptionsKey('https://tiktok.com/@a/video/1', DEFAULTS)).not.toBe(
+    previewOptionsKey('https://tiktok.com/@a/video/1', { ...DEFAULTS, quality: 'hd' }),
+  );
+  expect(formatShortHash('0123456789abcdef')).toBe('0123456789ab');
 });
 
 test('parseReply unwraps ok replies and throws typed failures', () => {

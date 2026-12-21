@@ -4,36 +4,64 @@ import type { HomeLang } from '../lib/homeCopy';
 import { formatBytes } from './chop';
 import {
   DEFAULTS,
+  filterHistory,
   formatDuration,
+  formatHistoryDate,
+  formatShortHash,
+  matchesHistoryEntry,
+  MAX_HISTORY,
+  nextKeepFilename,
+  previewOptionsKey,
+  readHistory,
   siftErrorMessage,
   SiftFailure,
   variantLabel,
+  writeHistory,
+  type SiftDownloadStatus,
+  type SiftDuplicatePolicy,
   type SiftErrorCode,
+  type SiftFormatFilter,
+  type SiftHistoryEntry,
   type SiftNaming,
   type SiftOptions,
   type SiftPlan,
   type SiftQuality,
 } from './sift';
-import { downloadClip, ensureSiftEngine, resolveClip, retrySiftEngine, siftEngineStatus, subscribeSiftEngine } from './siftEngine';
+import { downloadClip, ensureSiftEngine, resolveClip, retrySiftEngine, siftEngineStatus, subscribeSiftEngine, verifyBlobSha256 } from './siftEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
 // Memakai kelas `chop-*` karena Sift satu keluarga dengan Chop (Media Tools): kartu, segmen, dan daftar yang sama.
 
 interface SavedItem {
   id: number;
+  historyId: number;
   plan: SiftPlan;
   blob: Blob;
   filename: string;
+  sha256: string;
+  contentSha256: string;
+  status: SiftDownloadStatus;
+  opts: SiftOptions;
 }
 
-type Phase = 'idle' | 'lookup' | 'download';
+interface PreviewState {
+  plan: SiftPlan;
+  key: string;
+}
 
-const HISTORY_LIMIT = 8;
+type Phase = 'idle' | 'lookup' | 'preview' | 'download';
+type View = 'download' | 'history';
+type VerifyState = 'checking' | 'ok' | 'mismatch';
+
+const SESSION_LIMIT = 8;
 
 const COPY = {
   en: {
     loadFailed: 'Could not load the Sift engine.',
     tryAgain: 'Try again',
+    viewAria: 'Sift views',
+    tabDownload: 'Download',
+    tabHistory: (n: number) => `History (${n})`,
     areaAria: 'TikTok link',
     title: 'Save a TikTok',
     sub: 'Public videos & photo posts',
@@ -63,22 +91,60 @@ const COPY = {
       { id: 'id', label: 'Author + ID' },
       { id: 'title', label: 'Video title' },
     ],
+    duplicate: 'Duplicates',
+    duplicates: [
+      { id: 'auto', label: 'Auto' },
+      { id: 'reuse', label: 'Reuse' },
+      { id: 'keep', label: 'Keep' },
+    ],
     save: { auto: 'Save', mp4: 'Save video', mp3: 'Save audio', photo: 'Save photos' },
+    preview: 'Preview',
+    previewing: 'Loading…',
     lookup: 'Looking up…',
     downloading: (pct: number | null, loaded: string) => (pct === null ? `Downloading ${loaded}…` : `Downloading ${pct}%`),
     cancel: 'Cancel',
     progressAria: 'Download progress',
+    previewTitle: 'Preview',
+    stale: 'Outdated',
+    pendingQuality: 'Quality pending',
+    previouslySaved: 'Saved before',
+    reused: 'Reused',
+    saved: 'Saved',
     listAria: 'Saved this session',
     savedTitle: 'Saved this session',
     saveAgain: 'Save again',
     saveAgainAria: (name: string) => `Save ${name} again`,
+    downloadAgain: 'Download again',
+    reuse: 'Reuse',
     coverAlt: (name: string) => `Cover of ${name}`,
-    note: 'Original audio · session only',
+    note: 'Original audio · metadata saved locally',
     untitled: 'Untitled post',
+    searchPlaceholder: 'Search title, author, ID…',
+    filterAria: 'Filter history format',
+    filters: [
+      { id: 'all', label: 'All' },
+      { id: 'mp4', label: 'MP4' },
+      { id: 'mp3', label: 'MP3' },
+      { id: 'photo', label: 'Photos' },
+    ],
+    emptyHistory: 'No downloads yet.',
+    inSession: 'In session',
+    earlier: 'Earlier',
+    details: 'Details',
+    hide: 'Hide',
+    loadLink: 'Load link',
+    verify: 'Verify SHA-256',
+    verifying: 'Checking…',
+    verified: 'SHA-256 verified',
+    mismatch: 'Hash mismatch',
+    clearHistory: 'Clear',
   },
   id: {
     loadFailed: 'Gagal memuat mesin Sift.',
     tryAgain: 'Coba lagi',
+    viewAria: 'Tampilan Sift',
+    tabDownload: 'Unduh',
+    tabHistory: (n: number) => `Riwayat (${n})`,
     areaAria: 'Tautan TikTok',
     title: 'Simpan TikTok',
     sub: 'Video & postingan foto publik',
@@ -108,18 +174,53 @@ const COPY = {
       { id: 'id', label: 'Kreator + ID' },
       { id: 'title', label: 'Judul video' },
     ],
+    duplicate: 'Duplikat',
+    duplicates: [
+      { id: 'auto', label: 'Otomatis' },
+      { id: 'reuse', label: 'Gunakan ulang' },
+      { id: 'keep', label: 'Simpan baru' },
+    ],
     save: { auto: 'Simpan', mp4: 'Simpan video', mp3: 'Simpan audio', photo: 'Simpan foto' },
+    preview: 'Pratinjau',
+    previewing: 'Memuat…',
     lookup: 'Mencari…',
     downloading: (pct: number | null, loaded: string) => (pct === null ? `Mengunduh ${loaded}…` : `Mengunduh ${pct}%`),
     cancel: 'Batal',
     progressAria: 'Progres unduhan',
+    previewTitle: 'Pratinjau',
+    stale: 'Kedaluwarsa',
+    pendingQuality: 'Kualitas pending',
+    previouslySaved: 'Pernah disimpan',
+    reused: 'Digunakan ulang',
+    saved: 'Tersimpan',
     listAria: 'Tersimpan sesi ini',
     savedTitle: 'Tersimpan sesi ini',
     saveAgain: 'Simpan lagi',
     saveAgainAria: (name: string) => `Simpan ${name} lagi`,
+    downloadAgain: 'Unduh ulang',
+    reuse: 'Pakai ulang',
     coverAlt: (name: string) => `Sampul ${name}`,
-    note: 'Audio asli · sesi ini saja',
+    note: 'Audio asli · metadata tersimpan lokal',
     untitled: 'Postingan tanpa judul',
+    searchPlaceholder: 'Cari judul, kreator, ID…',
+    filterAria: 'Filter format riwayat',
+    filters: [
+      { id: 'all', label: 'Semua' },
+      { id: 'mp4', label: 'MP4' },
+      { id: 'mp3', label: 'MP3' },
+      { id: 'photo', label: 'Foto' },
+    ],
+    emptyHistory: 'Belum ada riwayat.',
+    inSession: 'Di sesi ini',
+    earlier: 'Sebelumnya',
+    details: 'Detail',
+    hide: 'Tutup',
+    loadLink: 'Muat tautan',
+    verify: 'Verifikasi SHA-256',
+    verifying: 'Memeriksa…',
+    verified: 'SHA-256 cocok',
+    mismatch: 'Hash tidak cocok',
+    clearHistory: 'Hapus',
   },
 } as const;
 
@@ -134,17 +235,30 @@ function triggerDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function nextHistoryId(entries: readonly SiftHistoryEntry[]): number {
+  let max = 0;
+  for (const e of entries) if (e.id > max) max = e.id;
+  return max + 1;
+}
+
 export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const status = useSyncExternalStore(subscribeSiftEngine, siftEngineStatus);
   useReportWorkerStatus('sift', status, retrySiftEngine);
   const copy = COPY[lang];
   const uid = useId();
+  const [view, setView] = useState<View>('download');
   const [input, setInput] = useState('');
   const [opts, setOpts] = useState<SiftOptions>(DEFAULTS);
   const [phase, setPhase] = useState<Phase>('idle');
   const [progress, setProgress] = useState<{ loaded: number; total: number | null }>({ loaded: 0, total: null });
   const [error, setError] = useState<SiftErrorCode | null>(null);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
   const [items, setItems] = useState<SavedItem[]>([]);
+  const [history, setHistory] = useState<SiftHistoryEntry[]>(() => readHistory());
+  const [search, setSearch] = useState('');
+  const [formatFilter, setFormatFilter] = useState<SiftFormatFilter>('all');
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [verifyMap, setVerifyMap] = useState<Record<number, VerifyState>>({});
   const abortRef = useRef<AbortController | null>(null);
   const seq = useRef(0);
 
@@ -153,23 +267,142 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     return () => abortRef.current?.abort();
   }, []);
 
+  const persistHistory = (next: SiftHistoryEntry[]) => {
+    const trimmed = next.slice(0, MAX_HISTORY);
+    setHistory(trimmed);
+    writeHistory(trimmed);
+  };
+
+  const sessionByHistoryId = new Map<number, SavedItem>();
+  for (const item of items) sessionByHistoryId.set(item.historyId, item);
+
   const running = phase !== 'idle';
   const canRun = !running && input.trim().length > 0 && status !== 'failed';
+  const currentKey = previewOptionsKey(input, opts);
+  const previewStale = !!preview && preview.key !== currentKey;
 
-  const run = async () => {
+  const findReusableSessionItem = (mediaId: string, mediaType: SiftPlan['media_type'], effectiveOpts: SiftOptions): SavedItem | undefined => {
+    for (const entry of history) {
+      if (!matchesHistoryEntry(entry, mediaId, effectiveOpts, mediaType)) continue;
+      const live = sessionByHistoryId.get(entry.id);
+      if (live) return live;
+    }
+    return undefined;
+  };
+
+  const runPreview = async () => {
     if (!canRun) return;
+    const ctl = new AbortController();
+    abortRef.current = ctl;
+    setError(null);
+    setPhase('preview');
+    try {
+      const plan = await resolveClip(input, opts, ctl.signal);
+      setPreview({ plan, key: previewOptionsKey(input, opts) });
+    } catch (err) {
+      const code = err instanceof SiftFailure ? err.code : 'E_PROVIDER';
+      if (code !== 'E_CANCELLED') setError(code);
+    } finally {
+      if (abortRef.current === ctl) abortRef.current = null;
+      setPhase('idle');
+    }
+  };
+
+  const runDownload = async (overrideOpts?: SiftOptions, overrideInput?: string) => {
+    const targetInput = overrideInput ?? input;
+    const activeOpts = overrideOpts ?? opts;
+    if (running || !targetInput.trim() || status === 'failed') return;
+
     const ctl = new AbortController();
     abortRef.current = ctl;
     setError(null);
     setPhase('lookup');
     setProgress({ loaded: 0, total: null });
     try {
-      const plan = await resolveClip(input, opts, ctl.signal);
+      const key = previewOptionsKey(targetInput, activeOpts);
+      const plan = preview && preview.key === key ? preview.plan : await resolveClip(targetInput, activeOpts, ctl.signal);
+      setPreview({ plan, key });
+
+      if (activeOpts.duplicate !== 'keep') {
+        const existing = findReusableSessionItem(plan.video_id, plan.media_type, activeOpts);
+        if (existing) {
+          const verified = await verifyBlobSha256(existing.blob, existing.sha256);
+          if (verified) {
+            triggerDownload(existing.blob, existing.filename);
+            setItems((prev) => [
+              { ...existing, id: ++seq.current, status: 'reused' as const },
+              ...prev.filter((it) => it.id !== existing.id),
+            ].slice(0, SESSION_LIMIT));
+            return;
+          }
+        }
+      }
+
       setPhase('download');
       setProgress({ loaded: 0, total: plan.size });
       const result = await downloadClip(plan, (loaded, total) => setProgress({ loaded, total: total ?? plan.size }), ctl.signal);
-      triggerDownload(result.blob, result.filename);
-      setItems((prev) => [{ id: ++seq.current, plan, blob: result.blob, filename: result.filename }, ...prev].slice(0, HISTORY_LIMIT));
+
+      if (activeOpts.duplicate === 'auto') {
+        const match = items.find(
+          (it) =>
+            it.contentSha256 === result.contentSha256 &&
+            it.plan.video_id === plan.video_id &&
+            it.plan.format === plan.format &&
+            it.plan.with_audio === plan.with_audio,
+        );
+        if (match) {
+          triggerDownload(match.blob, match.filename);
+          setItems((prev) => [
+            { ...match, id: ++seq.current, status: 'reused' as const },
+            ...prev.filter((it) => it.id !== match.id),
+          ].slice(0, SESSION_LIMIT));
+          return;
+        }
+      }
+
+      const takenNames = [...history.map((h) => h.filename), ...items.map((it) => it.filename)];
+      const filename = activeOpts.duplicate === 'keep' ? nextKeepFilename(result.filename, takenNames) : result.filename;
+      const historyId = nextHistoryId(history);
+      const entry: SiftHistoryEntry = {
+        id: historyId,
+        media_id: plan.video_id,
+        canonical_url: plan.canonical_url,
+        title: plan.title,
+        author: plan.author,
+        media_type: plan.media_type,
+        format: plan.format,
+        variant: plan.variant,
+        filename,
+        bytes: result.blob.size,
+        sha256: result.sha256,
+        content_sha256: result.contentSha256,
+        photo_count: plan.photos.length,
+        with_audio: plan.with_audio,
+        quality: activeOpts.quality,
+        naming: activeOpts.naming,
+        duration_s: plan.duration_s,
+        cover_url: plan.cover_url,
+        created_at: new Date().toISOString(),
+        files: result.members,
+      };
+      triggerDownload(result.blob, filename);
+      persistHistory([entry, ...history]);
+      setItems((prev) =>
+        [
+          {
+            id: ++seq.current,
+            historyId,
+            plan,
+            blob: result.blob,
+            filename,
+            sha256: result.sha256,
+            contentSha256: result.contentSha256,
+            status: 'downloaded' as const,
+            opts: activeOpts,
+          },
+          ...prev,
+        ].slice(0, SESSION_LIMIT),
+      );
     } catch (err) {
       const code = err instanceof SiftFailure ? err.code : 'E_PROVIDER';
       if (code !== 'E_CANCELLED') setError(code);
@@ -188,13 +421,48 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     }
   };
 
+  const verifyEntry = async (entry: SiftHistoryEntry) => {
+    const live = sessionByHistoryId.get(entry.id);
+    if (!live) return;
+    setVerifyMap((m) => ({ ...m, [entry.id]: 'checking' }));
+    const ok = await verifyBlobSha256(live.blob, entry.sha256);
+    setVerifyMap((m) => ({ ...m, [entry.id]: ok ? 'ok' : 'mismatch' }));
+  };
+
+  const loadEntryToForm = (entry: SiftHistoryEntry) => {
+    setInput(entry.canonical_url);
+    setOpts({
+      format: entry.format,
+      quality: entry.quality,
+      naming: entry.naming,
+      withAudio: entry.with_audio,
+      duplicate: 'auto',
+    });
+    setPreview(null);
+    setError(null);
+    setView('download');
+  };
+
   const setQuality = (quality: SiftQuality) => setOpts((o) => ({ ...o, quality }));
   const setNaming = (naming: SiftNaming) => setOpts((o) => ({ ...o, naming }));
+  const setDuplicate = (duplicate: SiftDuplicatePolicy) => setOpts((o) => ({ ...o, duplicate }));
   const showQuality = opts.format === 'auto' || opts.format === 'mp4';
   const showAudioOption = opts.format === 'photo';
   const pct = progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
   const actionLabel =
-    phase === 'lookup' ? copy.lookup : phase === 'download' ? copy.downloading(pct, formatBytes(progress.loaded)) : copy.save[opts.format];
+    phase === 'preview'
+      ? copy.previewing
+      : phase === 'lookup'
+        ? copy.lookup
+        : phase === 'download'
+          ? copy.downloading(pct, formatBytes(progress.loaded))
+          : copy.save[opts.format];
+
+  const previewMatches = preview
+    ? history.filter((entry) => matchesHistoryEntry(entry, preview.plan.video_id, opts, preview.plan.media_type))
+    : [];
+  const previewLive = previewMatches.map((entry) => sessionByHistoryId.get(entry.id)).find(Boolean) ?? null;
+  const filteredHistory = filterHistory(history, search, formatFilter);
 
   return (
     <div className="chop-scroll" lang={lang}>
@@ -209,177 +477,396 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           </div>
         )}
 
-        <section className={`chop-drop${running ? ' is-busy' : ''}`} aria-label={copy.areaAria}>
-          <div className="chop-drop-copy">
-            <strong>{copy.title}</strong>
-            <span>{copy.sub}</span>
-          </div>
-          <label className="sr-only" htmlFor={`${uid}-url`}>
-            {copy.linkLabel}
-          </label>
-          <div className="sift-url-field">
-            <input
-              id={`${uid}-url`}
-              className="chop-text"
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              placeholder={copy.placeholder}
-              value={input}
-              disabled={running}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void run();
-              }}
-            />
-            <button
-              type="button"
-              className="sift-paste-btn"
-              disabled={running}
-              onClick={() => void paste()}
-              aria-label={copy.pasteAria}
-              title={copy.paste}
-            >
-              <Icon name="clipboard" size={16} />
+        <div className="sift-tabs">
+          <div className="chop-seg" role="group" aria-label={copy.viewAria}>
+            <button type="button" aria-pressed={view === 'download'} onClick={() => setView('download')}>
+              {copy.tabDownload}
+            </button>
+            <button type="button" aria-pressed={view === 'history'} onClick={() => setView('history')}>
+              {copy.tabHistory(history.length)}
             </button>
           </div>
-        </section>
-
-        <section className="chop-panel" aria-label={copy.settingsAria}>
-          <div className="chop-field">
-            <div className="chop-row">
-              <span className="chop-label" id={`${uid}-format`}>
-                {copy.format}
-              </span>
-              <div className="chop-seg" role="group" aria-labelledby={`${uid}-format`}>
-                {copy.formats.map((f) => (
-                  <button key={f.id} type="button" disabled={running} aria-pressed={opts.format === f.id} onClick={() => setOpts((o) => ({ ...o, format: f.id }))}>
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          {showQuality && (
-            <div className="chop-field">
-              <div className="chop-row">
-                <span className="chop-label" id={`${uid}-quality`}>
-                  {copy.quality}
-                </span>
-                <div className="chop-seg" role="group" aria-labelledby={`${uid}-quality`}>
-                  {copy.qualities.map((q) => (
-                    <button key={q.id} type="button" disabled={running} aria-pressed={opts.quality === q.id} onClick={() => setQuality(q.id)}>
-                      {q.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-          {showAudioOption && (
-            <div className="chop-field">
-              <label className="chop-row" htmlFor={`${uid}-audio`}>
-                <span className="chop-label">{copy.includeAudio}</span>
-                <input
-                  id={`${uid}-audio`}
-                  type="checkbox"
-                  checked={opts.withAudio}
-                  disabled={running}
-                  onChange={(e) => setOpts((o) => ({ ...o, withAudio: e.target.checked }))}
-                />
-              </label>
-            </div>
-          )}
-          <details className="chop-advanced">
-            <summary>{copy.moreOptions}</summary>
-            <div className="chop-advanced-body">
-              <div className="chop-row">
-                <span className="chop-label" id={`${uid}-naming`}>
-                  {copy.naming}
-                </span>
-                <div className="chop-seg" role="group" aria-labelledby={`${uid}-naming`}>
-                  {copy.namings.map((n) => (
-                    <button key={n.id} type="button" disabled={running} aria-pressed={opts.naming === n.id} onClick={() => setNaming(n.id)}>
-                      {n.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </details>
-        </section>
-
-        {error && (
-          <p className="chop-err" role="alert">
-            {siftErrorMessage(error, lang)}
-          </p>
-        )}
-
-        <div className="chop-actions">
-          <button type="button" className="chop-go" disabled={!canRun} onClick={() => void run()}>
-            {actionLabel}
-          </button>
-          {running && (
-            <button type="button" className="chop-btn is-ghost" onClick={() => abortRef.current?.abort()}>
-              {copy.cancel}
-            </button>
-          )}
         </div>
 
-        {phase === 'download' && (
-          <div
-            className="chop-progress"
-            role="progressbar"
-            aria-label={copy.progressAria}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={pct ?? undefined}
-          >
-            <span style={{ width: `${pct ?? 100}%` }} />
-          </div>
-        )}
-
-        {items.length > 0 && (
+        {view === 'download' ? (
           <>
-            <strong className="chop-label">{copy.savedTitle}</strong>
-            <ul className="chop-list" aria-label={copy.listAria}>
-              {items.map(({ id, plan, blob, filename }) => {
-                const name = plan.title.trim() || copy.untitled;
-                const badge = plan.format === 'photo' ? (plan.photos.length === 1 && !plan.with_audio ? 'IMG' : 'ZIP') : plan.format.toUpperCase();
-                const meta = [
-                  `@${plan.author}`,
-                  formatDuration(plan.duration_s),
-                  variantLabel(plan.variant, lang, plan.photos.length),
-                  plan.format === 'photo' && plan.with_audio ? copy.withAudioMeta : '',
-                  formatBytes(blob.size),
-                ].filter(Boolean);
-                return (
-                  <li key={id} className="chop-item is-done">
-                    <div className="chop-thumb" aria-hidden={!plan.cover_url}>
-                      {plan.cover_url ? (
-                        <img src={plan.cover_url} alt={copy.coverAlt(name)} referrerPolicy="no-referrer" loading="lazy" />
-                      ) : (
-                        <span className="chop-thumb-ext">{badge}</span>
-                      )}
-                    </div>
-                    <div className="chop-item-body">
-                      <span className="chop-item-name" title={filename}>
-                        {name}
-                      </span>
-                      <span className="chop-item-meta">{meta.join(' · ')}</span>
-                    </div>
-                    <div className="chop-item-actions">
-                      <button type="button" className="chop-save" onClick={() => triggerDownload(blob, filename)} aria-label={copy.saveAgainAria(filename)}>
-                        {copy.saveAgain}
+            <section className={`chop-drop${running ? ' is-busy' : ''}`} aria-label={copy.areaAria}>
+              <div className="chop-drop-copy">
+                <strong>{copy.title}</strong>
+                <span>{copy.sub}</span>
+              </div>
+              <label className="sr-only" htmlFor={`${uid}-url`}>
+                {copy.linkLabel}
+              </label>
+              <div className="sift-url-field">
+                <input
+                  id={`${uid}-url`}
+                  className="chop-text"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder={copy.placeholder}
+                  value={input}
+                  disabled={running}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void runDownload();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="sift-paste-btn"
+                  disabled={running}
+                  onClick={() => void paste()}
+                  aria-label={copy.pasteAria}
+                  title={copy.paste}
+                >
+                  <Icon name="clipboard" size={16} />
+                </button>
+              </div>
+            </section>
+
+            <section className="chop-panel" aria-label={copy.settingsAria}>
+              <div className="chop-field">
+                <div className="chop-row">
+                  <span className="chop-label" id={`${uid}-format`}>
+                    {copy.format}
+                  </span>
+                  <div className="chop-seg" role="group" aria-labelledby={`${uid}-format`}>
+                    {copy.formats.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        disabled={running}
+                        aria-pressed={opts.format === f.id}
+                        onClick={() => setOpts((o) => ({ ...o, format: f.id }))}
+                      >
+                        {f.label}
                       </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              {showQuality && (
+                <div className="chop-field">
+                  <div className="chop-row">
+                    <span className="chop-label" id={`${uid}-quality`}>
+                      {copy.quality}
+                    </span>
+                    <div className="chop-seg" role="group" aria-labelledby={`${uid}-quality`}>
+                      {copy.qualities.map((q) => (
+                        <button key={q.id} type="button" disabled={running} aria-pressed={opts.quality === q.id} onClick={() => setQuality(q.id)}>
+                          {q.label}
+                        </button>
+                      ))}
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
+                  </div>
+                </div>
+              )}
+              {showAudioOption && (
+                <div className="chop-field">
+                  <label className="chop-row" htmlFor={`${uid}-audio`}>
+                    <span className="chop-label">{copy.includeAudio}</span>
+                    <input
+                      id={`${uid}-audio`}
+                      type="checkbox"
+                      checked={opts.withAudio}
+                      disabled={running}
+                      onChange={(e) => setOpts((o) => ({ ...o, withAudio: e.target.checked }))}
+                    />
+                  </label>
+                </div>
+              )}
+              <details className="chop-advanced">
+                <summary>{copy.moreOptions}</summary>
+                <div className="chop-advanced-body">
+                  <div className="chop-row">
+                    <span className="chop-label" id={`${uid}-naming`}>
+                      {copy.naming}
+                    </span>
+                    <div className="chop-seg" role="group" aria-labelledby={`${uid}-naming`}>
+                      {copy.namings.map((n) => (
+                        <button key={n.id} type="button" disabled={running} aria-pressed={opts.naming === n.id} onClick={() => setNaming(n.id)}>
+                          {n.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="chop-row">
+                    <span className="chop-label" id={`${uid}-duplicate`}>
+                      {copy.duplicate}
+                    </span>
+                    <div className="chop-seg" role="group" aria-labelledby={`${uid}-duplicate`}>
+                      {copy.duplicates.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          disabled={running}
+                          aria-pressed={opts.duplicate === d.id}
+                          onClick={() => setDuplicate(d.id)}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </section>
+
+            {error && (
+              <p className="chop-err" role="alert">
+                {siftErrorMessage(error, lang)}
+              </p>
+            )}
+
+            <div className="chop-actions">
+              <button type="button" className="chop-go" disabled={!canRun} onClick={() => void runDownload()}>
+                {actionLabel}
+              </button>
+              {!running ? (
+                <button type="button" className="chop-btn is-ghost" disabled={!canRun} onClick={() => void runPreview()}>
+                  {copy.preview}
+                </button>
+              ) : (
+                <button type="button" className="chop-btn is-ghost" onClick={() => abortRef.current?.abort()}>
+                  {copy.cancel}
+                </button>
+              )}
+            </div>
+
+            {phase === 'download' && (
+              <div
+                className="chop-progress"
+                role="progressbar"
+                aria-label={copy.progressAria}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct ?? undefined}
+              >
+                <span style={{ width: `${pct ?? 100}%` }} />
+              </div>
+            )}
+
+            {preview && (
+              <section className={`sift-preview${previewStale ? ' is-stale' : ''}`} aria-label={copy.previewTitle}>
+                <div className="chop-thumb" aria-hidden={!preview.plan.cover_url}>
+                  {preview.plan.cover_url ? (
+                    <img src={preview.plan.cover_url} alt={copy.coverAlt(preview.plan.title || copy.untitled)} referrerPolicy="no-referrer" />
+                  ) : (
+                    <span className="chop-thumb-ext">{preview.plan.format.toUpperCase()}</span>
+                  )}
+                </div>
+                <div className="sift-preview-body">
+                  <div className="sift-preview-head">
+                    <span className="chop-item-name">{preview.plan.title.trim() || copy.untitled}</span>
+                    {previewStale && <span className="sift-badge is-warn">{copy.stale}</span>}
+                    {!previewStale && preview.plan.quality_status === 'pending' && <span className="sift-badge">{copy.pendingQuality}</span>}
+                    {!previewStale && previewMatches.length > 0 && <span className="sift-badge">{copy.previouslySaved}</span>}
+                  </div>
+                  <span className="chop-item-meta">
+                    {[
+                      `@${preview.plan.author}`,
+                      formatDuration(preview.plan.duration_s),
+                      variantLabel(preview.plan.variant, lang, preview.plan.photos.length),
+                      preview.plan.size ? formatBytes(preview.plan.size) : '',
+                      preview.plan.formats_available?.map((f) => f.toUpperCase()).join('/') ?? '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <span className="sift-mono">{preview.plan.filename}</span>
+                </div>
+                {previewLive && !previewStale && (
+                  <button
+                    type="button"
+                    className="chop-save"
+                    onClick={() => triggerDownload(previewLive.blob, previewLive.filename)}
+                  >
+                    {copy.reuse}
+                  </button>
+                )}
+              </section>
+            )}
+
+            {items.length > 0 && (
+              <>
+                <strong className="chop-label">{copy.savedTitle}</strong>
+                <ul className="chop-list" aria-label={copy.listAria}>
+                  {items.map((item) => {
+                    const name = item.plan.title.trim() || copy.untitled;
+                    const badge =
+                      item.plan.format === 'photo'
+                        ? item.plan.photos.length === 1 && !item.plan.with_audio
+                          ? 'IMG'
+                          : 'ZIP'
+                        : item.plan.format.toUpperCase();
+                    const meta = [
+                      `@${item.plan.author}`,
+                      formatDuration(item.plan.duration_s),
+                      variantLabel(item.plan.variant, lang, item.plan.photos.length),
+                      item.plan.format === 'photo' && item.plan.with_audio ? copy.withAudioMeta : '',
+                      formatBytes(item.blob.size),
+                    ].filter(Boolean);
+                    return (
+                      <li key={item.id} className="chop-item is-done">
+                        <div className="chop-thumb" aria-hidden={!item.plan.cover_url}>
+                          {item.plan.cover_url ? (
+                            <img src={item.plan.cover_url} alt={copy.coverAlt(name)} referrerPolicy="no-referrer" loading="lazy" />
+                          ) : (
+                            <span className="chop-thumb-ext">{badge}</span>
+                          )}
+                        </div>
+                        <div className="chop-item-body">
+                          <div className="sift-preview-head">
+                            <span className="chop-item-name" title={item.filename}>
+                              {name}
+                            </span>
+                            {item.status === 'reused' && <span className="sift-badge">{copy.reused}</span>}
+                          </div>
+                          <span className="chop-item-meta">{meta.join(' · ')}</span>
+                        </div>
+                        <div className="chop-item-actions sift-row-actions">
+                          <button
+                            type="button"
+                            className="chop-save"
+                            onClick={() => triggerDownload(item.blob, item.filename)}
+                            aria-label={copy.saveAgainAria(item.filename)}
+                          >
+                            {copy.saveAgain}
+                          </button>
+                          {item.status === 'reused' && (
+                            <button
+                              type="button"
+                              className="chop-btn is-ghost sift-mini-btn"
+                              disabled={running}
+                              onClick={() => void runDownload({ ...item.opts, duplicate: 'keep' }, item.plan.canonical_url)}
+                            >
+                              {copy.downloadAgain}
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
           </>
+        ) : (
+          <section className="sift-history" aria-label={copy.tabHistory(history.length)}>
+            <div className="sift-history-bar">
+              <input
+                className="chop-text sift-search"
+                type="search"
+                placeholder={copy.searchPlaceholder}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  className="chop-btn is-ghost sift-mini-btn"
+                  onClick={() => {
+                    persistHistory([]);
+                    setExpandedId(null);
+                    setVerifyMap({});
+                  }}
+                >
+                  {copy.clearHistory}
+                </button>
+              )}
+            </div>
+            <div className="chop-seg sift-filter" role="group" aria-label={copy.filterAria}>
+              {copy.filters.map((f) => (
+                <button key={f.id} type="button" aria-pressed={formatFilter === f.id} onClick={() => setFormatFilter(f.id)}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {filteredHistory.length === 0 ? (
+              <p className="sift-empty">{copy.emptyHistory}</p>
+            ) : (
+              <ul className="chop-list">
+                {filteredHistory.map((entry) => {
+                  const live = sessionByHistoryId.get(entry.id);
+                  const expanded = expandedId === entry.id;
+                  const verify = verifyMap[entry.id];
+                  const name = entry.title.trim() || entry.media_id;
+                  const meta = [
+                    entry.author ? `@${entry.author}` : '',
+                    entry.format.toUpperCase(),
+                    entry.bytes ? formatBytes(entry.bytes) : '',
+                    formatHistoryDate(entry.created_at, lang),
+                  ].filter(Boolean);
+                  return (
+                    <li key={entry.id} className="chop-item is-done sift-hist-item">
+                      <div className="sift-hist-main">
+                        <div className="chop-item-body">
+                          <div className="sift-preview-head">
+                            <span className="chop-item-name" title={entry.filename}>
+                              {name}
+                            </span>
+                            <span className={`sift-badge${live ? '' : ' is-muted'}`}>{live ? copy.inSession : copy.earlier}</span>
+                          </div>
+                          <span className="chop-item-meta">{meta.join(' · ')}</span>
+                        </div>
+                        <div className="sift-row-actions">
+                          {live && (
+                            <button type="button" className="chop-save" onClick={() => triggerDownload(live.blob, live.filename)}>
+                              {copy.saveAgain}
+                            </button>
+                          )}
+                          <button type="button" className="chop-btn is-ghost sift-mini-btn" onClick={() => setExpandedId(expanded ? null : entry.id)}>
+                            {expanded ? copy.hide : copy.details}
+                          </button>
+                        </div>
+                      </div>
+                      {expanded && (
+                        <div className="sift-hist-detail">
+                          <span className="sift-mono">{entry.filename}</span>
+                          <span className="sift-mono">SHA-256 · {formatShortHash(entry.sha256)}</span>
+                          {entry.files.length > 0 && (
+                            <ul className="sift-members">
+                              {entry.files.map((m) => (
+                                <li key={`${m.role}-${m.name}`}>
+                                  {m.name} · {m.role} · {formatBytes(m.bytes)}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className="sift-row-actions">
+                            <button type="button" className="chop-btn is-ghost sift-mini-btn" onClick={() => loadEntryToForm(entry)}>
+                              {copy.loadLink}
+                            </button>
+                            {live && (
+                              <button
+                                type="button"
+                                className="chop-btn is-ghost sift-mini-btn"
+                                disabled={verify === 'checking'}
+                                onClick={() => void verifyEntry(entry)}
+                              >
+                                {verify === 'checking'
+                                  ? copy.verifying
+                                  : verify === 'ok'
+                                    ? copy.verified
+                                    : verify === 'mismatch'
+                                      ? copy.mismatch
+                                      : copy.verify}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         )}
 
         <p className="chop-note">{copy.note}</p>

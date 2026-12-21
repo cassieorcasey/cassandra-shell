@@ -4410,6 +4410,127 @@
   outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
+[data-win='sift'] .sift-tabs {
+  display: flex;
+  justify-content: center;
+}
+[data-win='sift'] .sift-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--card-border);
+  transition: opacity 140ms ease;
+}
+[data-win='sift'] .sift-preview.is-stale {
+  opacity: 0.72;
+}
+[data-win='sift'] .sift-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+[data-win='sift'] .sift-preview-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+[data-win='sift'] .sift-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--mist-2);
+  color: var(--ink);
+  font: 700 10.5px/1.4 var(--font-body);
+  white-space: nowrap;
+}
+[data-win='sift'] .sift-badge.is-muted {
+  background: var(--mist-1);
+  color: var(--ink-2);
+}
+[data-win='sift'] .sift-badge.is-warn {
+  background: color-mix(in srgb, var(--chop-accent) 16%, var(--surface));
+  color: var(--ink);
+}
+[data-win='sift'] .sift-mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font: 500 11px/1.35 var(--font-mono);
+}
+[data-win='sift'] .sift-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+[data-win='sift'] .sift-mini-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+[data-win='sift'] .sift-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+[data-win='sift'] .sift-history-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-win='sift'] .sift-search {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  resize: none;
+}
+[data-win='sift'] .sift-filter {
+  align-self: flex-start;
+}
+[data-win='sift'] .sift-empty {
+  margin: 12px 0;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+[data-win='sift'] .sift-hist-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+[data-win='sift'] .sift-hist-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+[data-win='sift'] .sift-hist-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--card-border);
+}
+[data-win='sift'] .sift-members {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ink-2);
+  font: 500 11px/1.4 var(--font-mono);
+}
 :is([data-win='chop'], [data-win='sift']) .chop-wm-png {
   display: flex;
   align-items: center;

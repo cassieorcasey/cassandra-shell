@@ -1,6 +1,7 @@
 import type { HomeLang } from '../lib/homeCopy';
+import { toolStorageKey } from './storage';
 
-export const SIFT_VERSION = 'Basalt 1.1.0';
+export const SIFT_VERSION = 'Basalt 1.2.0';
 export const TIKWM_API = 'https://www.tikwm.com/api/';
 /** Batas ukuran unduhan, sama dengan `max_bytes` bawaan di repo Sift. */
 export const MAX_BYTES = 500_000_000;
@@ -8,15 +9,22 @@ export const MAX_BYTES = 500_000_000;
 export const MAX_PHOTOS = 100;
 /** Batas piksel per gambar, sama dengan `max_image_pixels` bawaan di repo Sift. */
 export const MAX_IMAGE_PIXELS = 50_000_000;
+/** Batas riwayat metadata permanen di browser. */
+export const MAX_HISTORY = 50;
 /** TikWM membatasi satu permintaan per detik. */
 export const MIN_GAP_MS = 1100;
 export const RETRY_DELAYS_MS = [1000, 3000] as const;
 export const TIKWM_TIMEOUT_MS = 60_000;
 
+export const HISTORY_KEY = toolStorageKey('sift', 'history');
+
 export type SiftMediaType = 'video' | 'photo';
 export type SiftFormat = 'auto' | 'mp4' | 'mp3' | 'photo';
+export type SiftFormatFilter = 'all' | 'mp4' | 'mp3' | 'photo';
 export type SiftQuality = 'nowm' | 'hd' | 'wm';
 export type SiftNaming = 'id' | 'title';
+export type SiftDuplicatePolicy = 'auto' | 'reuse' | 'keep';
+export type SiftDownloadStatus = 'downloaded' | 'reused';
 export type SiftImageExt = 'jpg' | 'png' | 'webp';
 
 export interface SiftPhoto {
@@ -29,9 +37,16 @@ export interface SiftOptions {
   quality: SiftQuality;
   naming: SiftNaming;
   withAudio: boolean;
+  duplicate: SiftDuplicatePolicy;
 }
 
-export const DEFAULTS: SiftOptions = { format: 'auto', quality: 'nowm', naming: 'id', withAudio: false };
+export const DEFAULTS: SiftOptions = {
+  format: 'auto',
+  quality: 'nowm',
+  naming: 'id',
+  withAudio: false,
+  duplicate: 'auto',
+};
 
 export interface SiftPlan {
   canonical_url: string;
@@ -50,6 +65,40 @@ export interface SiftPlan {
   photos: SiftPhoto[];
   audio_url: string | null;
   with_audio: boolean;
+  formats_available?: ('mp4' | 'mp3' | 'photo')[];
+  audio_available?: boolean;
+  photo_count?: number;
+  quality_status?: 'pending' | 'standard';
+}
+
+export interface SiftHistoryMember {
+  name: string;
+  role: 'video' | 'audio' | 'photo' | 'archive';
+  bytes: number;
+  sha256: string;
+}
+
+export interface SiftHistoryEntry {
+  id: number;
+  media_id: string;
+  canonical_url: string;
+  title: string;
+  author: string;
+  media_type: SiftMediaType;
+  format: 'mp4' | 'mp3' | 'photo';
+  variant: SiftPlan['variant'];
+  filename: string;
+  bytes: number;
+  sha256: string;
+  content_sha256: string;
+  photo_count: number;
+  with_audio: boolean;
+  quality: SiftQuality;
+  naming: SiftNaming;
+  duration_s: number | null;
+  cover_url: string | null;
+  created_at: string;
+  files: SiftHistoryMember[];
 }
 
 export type SiftErrorCode =
@@ -135,7 +184,7 @@ export function looksLikeMedia(head: Uint8Array, audio: boolean): boolean {
 
 /**
  * Deteksi format foto (JPEG, PNG, WebP) dari magic bytes.
- * Sama dengan `FORMATS` di `tkdl/photos.py` pada Sift Basalt 1.1.0.
+ * Sama dengan `FORMATS` di `tkdl/photos.py` pada Sift Basalt 1.1.0+.
  */
 export function detectImageExt(head: Uint8Array): SiftImageExt | null {
   if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'jpg';
@@ -188,6 +237,171 @@ export function resolveOutputFilename(plan: SiftPlan, singleExt?: SiftImageExt):
     return plan.filename.replace(/\.zip$/i, `.${singleExt}`);
   }
   return plan.filename;
+}
+
+/** Hitung SHA-256 hex (huruf kecil) memakai Web Crypto API. */
+export async function sha256Hex(data: Uint8Array | ArrayBuffer): Promise<string> {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const digest = await crypto.subtle.digest('SHA-256', copy.buffer);
+  const view = new Uint8Array(digest);
+  let out = '';
+  for (let i = 0; i < view.length; i++) out += view[i].toString(16).padStart(2, '0');
+  return out;
+}
+
+/** Canonical payload JSON untuk fingerprint album, selaras dengan `duplicates.album_fingerprint`. */
+export function albumFingerprintPayload(members: readonly SiftHistoryMember[]): string {
+  const normalized = members
+    .filter((m) => m.role === 'photo' || m.role === 'audio')
+    .map((m) => ({
+      bytes: m.bytes,
+      name: m.name,
+      role: m.role,
+      sha256: m.sha256,
+    }));
+  return JSON.stringify(normalized);
+}
+
+export async function computeAlbumFingerprint(members: readonly SiftHistoryMember[]): Promise<string> {
+  return sha256Hex(new TextEncoder().encode(albumFingerprintPayload(members)));
+}
+
+/** Tambahkan suffix `-1`, `-2`, … untuk kebijakan duplicate `keep` (selaras dengan `same_name`). */
+export function nextKeepFilename(filename: string, existingNames: Iterable<string>): string {
+  const taken = new Set<string>();
+  for (const name of existingNames) taken.add(name.toLowerCase());
+  if (!taken.has(filename.toLowerCase())) return filename;
+  const dot = filename.lastIndexOf('.');
+  const base = dot > 0 ? filename.slice(0, dot) : filename;
+  const ext = dot > 0 ? filename.slice(dot) : '';
+  for (let i = 1; i < 10_000; i++) {
+    const candidate = `${base}-${i}${ext}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return `${base}-${Date.now()}${ext}`;
+}
+
+/** Cocokkan entri riwayat dengan permintaan saat ini (format, kualitas, audio, penamaan). */
+export function matchesHistoryEntry(entry: SiftHistoryEntry, mediaId: string, opts: SiftOptions, mediaType?: SiftMediaType): boolean {
+  if (entry.media_id !== mediaId) return false;
+  if (mediaType && entry.media_type !== mediaType) return false;
+  const wantedFormat = opts.format === 'auto' ? (entry.media_type === 'photo' ? 'photo' : 'mp4') : opts.format;
+  if (entry.format !== wantedFormat) return false;
+  if (entry.naming !== opts.naming) return false;
+  if (wantedFormat === 'mp4' && entry.quality !== opts.quality) return false;
+  if (wantedFormat === 'photo' && entry.with_audio !== opts.withAudio) return false;
+  return true;
+}
+
+export function previewOptionsKey(input: string, opts: SiftOptions): string {
+  return JSON.stringify([input.trim(), opts.format, opts.quality, opts.naming, opts.withAudio]);
+}
+
+export function filterHistory(entries: readonly SiftHistoryEntry[], search: string, format: SiftFormatFilter): SiftHistoryEntry[] {
+  const q = search.trim().toLowerCase();
+  return entries.filter((entry) => {
+    if (format !== 'all' && entry.format !== format) return false;
+    if (!q) return true;
+    return (
+      entry.title.toLowerCase().includes(q) ||
+      entry.author.toLowerCase().includes(q) ||
+      entry.filename.toLowerCase().includes(q) ||
+      entry.media_id.toLowerCase().includes(q)
+    );
+  });
+}
+
+export const formatShortHash = (hash: string): string => (hash.length > 12 ? hash.slice(0, 12) : hash);
+
+export function formatHistoryDate(iso: string, lang: HomeLang): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(lang === 'id' ? 'id-ID' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function parseHistory(raw: string | null): SiftHistoryEntry[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: SiftHistoryEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const e = item as Partial<SiftHistoryEntry>;
+      if (
+        typeof e.id !== 'number' ||
+        typeof e.media_id !== 'string' ||
+        typeof e.canonical_url !== 'string' ||
+        typeof e.filename !== 'string' ||
+        typeof e.sha256 !== 'string' ||
+        (e.format !== 'mp4' && e.format !== 'mp3' && e.format !== 'photo')
+      ) {
+        continue;
+      }
+      out.push({
+        id: e.id,
+        media_id: e.media_id,
+        canonical_url: e.canonical_url,
+        title: typeof e.title === 'string' ? e.title : '',
+        author: typeof e.author === 'string' ? e.author : '',
+        media_type: e.media_type === 'photo' ? 'photo' : 'video',
+        format: e.format,
+        variant: e.variant ?? (e.format === 'photo' ? 'photo_album' : e.format === 'mp3' ? 'audio' : 'mp4_nowm'),
+        filename: e.filename,
+        bytes: typeof e.bytes === 'number' && Number.isFinite(e.bytes) ? e.bytes : 0,
+        sha256: e.sha256,
+        content_sha256: typeof e.content_sha256 === 'string' ? e.content_sha256 : e.sha256,
+        photo_count: typeof e.photo_count === 'number' ? e.photo_count : 0,
+        with_audio: Boolean(e.with_audio),
+        quality: e.quality === 'hd' || e.quality === 'wm' ? e.quality : 'nowm',
+        naming: e.naming === 'title' ? 'title' : 'id',
+        duration_s: typeof e.duration_s === 'number' ? e.duration_s : null,
+        cover_url: typeof e.cover_url === 'string' ? e.cover_url : null,
+        created_at: typeof e.created_at === 'string' ? e.created_at : new Date(0).toISOString(),
+        files: Array.isArray(e.files)
+          ? e.files.filter(
+              (f): f is SiftHistoryMember =>
+                !!f &&
+                typeof f === 'object' &&
+                typeof (f as SiftHistoryMember).name === 'string' &&
+                typeof (f as SiftHistoryMember).bytes === 'number' &&
+                typeof (f as SiftHistoryMember).sha256 === 'string' &&
+                ((f as SiftHistoryMember).role === 'video' ||
+                  (f as SiftHistoryMember).role === 'audio' ||
+                  (f as SiftHistoryMember).role === 'photo' ||
+                  (f as SiftHistoryMember).role === 'archive'),
+            )
+          : [],
+      });
+      if (out.length >= MAX_HISTORY) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function readHistory(): SiftHistoryEntry[] {
+  try {
+    return parseHistory(localStorage.getItem(HISTORY_KEY));
+  } catch {
+    return [];
+  }
+}
+
+export function writeHistory(entries: readonly SiftHistoryEntry[]): void {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, MAX_HISTORY)));
+  } catch {
+    /* mode privat / kuota penuh: riwayat sesi tetap berjalan di memori */
+  }
 }
 
 export function formatDuration(seconds: number | null): string {

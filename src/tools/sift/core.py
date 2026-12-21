@@ -1,10 +1,10 @@
-"""Sift (Basalt 1.1.0) core for the browser.
+"""Sift (Basalt 1.2.0) core for the browser.
 
 Salinan ringan dari cassieorcasey/sift (paket `tkdl`): validasi URL TikTok (video,
 foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian,
-dan penamaan berkas. Jaringan (fetch TikWM + unduh CDN) dikerjakan JavaScript karena
-Pyodide tidak punya soket; yang di sini hanya aturan murni, tanpa `requests`, SQLite,
-atau FFmpeg. Semua jawaban berupa string JSON.
+penamaan berkas, serta metadata pratinjau & deteksi duplikat. Jaringan (fetch TikWM +
+unduh CDN) dikerjakan JavaScript karena Pyodide tidak punya soket; yang di sini hanya
+aturan murni, tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban berupa string JSON.
 """
 
 import json
@@ -151,6 +151,13 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
     if fmt not in ("auto", "mp4", "mp3", "photo"):
         raise SiftError("E_INPUT", "Format tidak dikenali.")
     meta = parse_tikwm(payload)
+    audio_available = bool(meta["audio_url"])
+    formats_available = (
+        ["mp4", "mp3"]
+        if meta["media_type"] == "video"
+        else (["photo", "mp3"] if audio_available else ["photo"])
+    )
+    photo_count = len(meta["photos"])
     target = ("photo" if meta["media_type"] == "photo" else "mp4") if fmt == "auto" else fmt
 
     if target == "mp3":
@@ -174,12 +181,16 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "photos": [],
             "audio_url": direct,
             "with_audio": False,
+            "formats_available": formats_available,
+            "audio_available": audio_available,
+            "photo_count": photo_count,
+            "quality_status": "standard",
         }
 
     if target == "photo":
         if meta["media_type"] != "photo":
             raise SiftError("E_FORMAT", "Postingan ini adalah video, bukan album foto.")
-        if len(meta["photos"]) > MAX_PHOTOS:
+        if photo_count > MAX_PHOTOS:
             raise SiftError("E_IO", "Jumlah foto melebihi batas.")
         want_audio = bool(with_audio)
         if want_audio and not meta["audio_url"]:
@@ -201,6 +212,10 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "photos": meta["photos"],
             "audio_url": meta["audio_url"] if want_audio else None,
             "with_audio": want_audio,
+            "formats_available": formats_available,
+            "audio_available": audio_available,
+            "photo_count": photo_count,
+            "quality_status": "standard",
         }
 
     if meta["media_type"] == "photo":
@@ -225,6 +240,10 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
         "photos": [],
         "audio_url": None,
         "with_audio": False,
+        "formats_available": formats_available,
+        "audio_available": audio_available,
+        "photo_count": 0,
+        "quality_status": "pending" if quality == "hd" else "standard",
     }
 
 

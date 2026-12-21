@@ -3,6 +3,7 @@ import { ANGLE_KEY } from './calculator';
 import { ZONE_KEY } from './clock';
 import { DRAFT_KEY, INBOX_KEY, VAULT_KEY } from './ideavault';
 import { LANG_KEY as LOCALKEY_LANG_KEY } from './localkey';
+import { HISTORY_KEY as SIFT_HISTORY_KEY } from './sift';
 import { DESKTOP_STORAGE_KEYS, isValidStorageKey, toolStorageKey } from './storage';
 import { LANG_KEY as VOICE_LANG_KEY } from './voice';
 
@@ -48,6 +49,7 @@ describe('localStorage key prefix contract (tools.<id>.)', () => {
       VAULT_KEY,
       DRAFT_KEY,
       VOICE_LANG_KEY,
+      SIFT_HISTORY_KEY,
     ];
 
     for (const key of keys) {

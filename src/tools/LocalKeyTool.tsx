@@ -118,9 +118,9 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
     });
   };
 
-  const currentPlan = planState?.opts === opts ? planState : null;
-  const plan = currentPlan?.result ?? null;
-  const planFailed = !!currentPlan?.failed;
+  const isPlanFresh = planState?.opts === opts;
+  const plan = planState?.result ?? null;
+  const planFailed = !!isPlanFresh && !!planState?.failed;
   const canGenerate = !invalid && status === 'ready' && !planFailed && !!plan?.ok;
 
   const secretOk =
@@ -147,7 +147,7 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
   const errorText = (() => {
     if (invalid) return t[invalid];
     if (planFailed || secretState.failed) return t.other;
-    if (plan && !plan.ok) return plan.kind !== 'accepted' ? t[plan.kind] : t.other;
+    if (isPlanFresh && plan && !plan.ok) return plan.kind !== 'accepted' ? t[plan.kind] : t.other;
     if (secretState.result && !secretState.result.ok) return secretState.result.kind !== 'accepted' ? t[secretState.result.kind] : t.other;
     return null;
   })();

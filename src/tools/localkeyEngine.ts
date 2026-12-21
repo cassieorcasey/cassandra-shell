@@ -6,6 +6,8 @@ export type EngineStatus = 'loading' | 'ready' | 'failed';
 let worker: Worker | null = null;
 let status: EngineStatus = 'loading';
 let seq = 0;
+let planInFlightId: number | null = null;
+let queuedPlan: { opts: Options; resolve: (r: KeyResult | null) => void } | null = null;
 const subs = new Set<() => void>();
 const pending = new Map<number, (r: KeyResult | null) => void>();
 
@@ -14,9 +16,25 @@ const setStatus = (s: EngineStatus) => {
   subs.forEach((f) => f());
 };
 const dropPending = () => {
+  planInFlightId = null;
+  if (queuedPlan) {
+    const { resolve } = queuedPlan;
+    queuedPlan = null;
+    resolve(null);
+  }
   pending.forEach((resolve) => resolve(null));
   pending.clear();
 };
+
+function flushQueuedPlan() {
+  if (planInFlightId !== null || !queuedPlan || !worker) return;
+  const next = queuedPlan;
+  queuedPlan = null;
+  const id = ++seq;
+  planInFlightId = id;
+  pending.set(id, next.resolve);
+  worker.postMessage({ type: 'plan', id, opts: next.opts } satisfies ToWorker);
+}
 
 function start() {
   setStatus('loading');
@@ -31,6 +49,10 @@ function start() {
     } else {
       const resolve = pending.get(data.id);
       pending.delete(data.id);
+      if (data.id === planInFlightId) {
+        planInFlightId = null;
+        flushQueuedPlan();
+      }
       resolve?.(data.type === 'result' ? data.result : null);
     }
   };
@@ -52,17 +74,30 @@ export const subscribeEngine = (f: () => void) => {
 };
 export const engineStatus = () => status;
 
-function send(type: 'plan' | 'gen', opts: Options): Promise<KeyResult | null> {
+export function planKey(opts: Options): Promise<KeyResult | null> {
+  ensureEngine();
+  if (planInFlightId !== null) {
+    if (queuedPlan) queuedPlan.resolve(null);
+    return new Promise((resolve) => {
+      queuedPlan = { opts, resolve };
+    });
+  }
+  const id = ++seq;
+  planInFlightId = id;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    worker!.postMessage({ type: 'plan', id, opts } satisfies ToWorker);
+  });
+}
+
+export function generateKey(opts: Options): Promise<KeyResult | null> {
   ensureEngine();
   const id = ++seq;
   return new Promise((resolve) => {
     pending.set(id, resolve);
-    worker!.postMessage({ type, id, opts } satisfies ToWorker);
+    worker!.postMessage({ type: 'gen', id, opts } satisfies ToWorker);
   });
 }
-
-export const planKey = (opts: Options): Promise<KeyResult | null> => send('plan', opts);
-export const generateKey = (opts: Options): Promise<KeyResult | null> => send('gen', opts);
 
 export function retryEngine() {
   worker?.terminate();

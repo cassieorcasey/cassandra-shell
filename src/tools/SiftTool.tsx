@@ -7,12 +7,16 @@ import {
   filterHistory,
   formatDuration,
   formatHistoryDate,
+  formatSelectionRange,
   formatShortHash,
+  GALLERY_TTL_MS,
   matchesHistoryEntry,
   MAX_HISTORY,
   nextKeepFilename,
+  normalizePhotoIndices,
   previewOptionsKey,
   readHistory,
+  sameSelection,
   siftErrorMessage,
   SiftFailure,
   variantLabel,
@@ -42,11 +46,13 @@ interface SavedItem {
   contentSha256: string;
   status: SiftDownloadStatus;
   opts: SiftOptions;
+  selectedPhotos?: number[];
 }
 
 interface PreviewState {
   plan: SiftPlan;
   key: string;
+  createdAt: number;
 }
 
 type Phase = 'idle' | 'lookup' | 'preview' | 'download';
@@ -98,6 +104,7 @@ const COPY = {
       { id: 'keep', label: 'Keep' },
     ],
     save: { auto: 'Save', mp4: 'Save video', mp3: 'Save audio', photo: 'Save photos' },
+    saveSelected: (n: number) => (n === 0 ? 'Select photos' : n === 1 ? 'Save 1 photo' : `Save ${n} photos`),
     preview: 'Preview',
     previewing: 'Loading…',
     lookup: 'Looking up…',
@@ -105,6 +112,10 @@ const COPY = {
     cancel: 'Cancel',
     progressAria: 'Download progress',
     previewTitle: 'Preview',
+    galleryAria: 'Select photos',
+    selectAll: 'Select all',
+    clearSelection: 'Clear',
+    photoAlt: (n: number) => `Photo ${n}`,
     stale: 'Outdated',
     pendingQuality: 'Quality pending',
     previouslySaved: 'Saved before',
@@ -177,10 +188,11 @@ const COPY = {
     duplicate: 'Duplikat',
     duplicates: [
       { id: 'auto', label: 'Otomatis' },
-      { id: 'reuse', label: 'Gunakan ulang' },
-      { id: 'keep', label: 'Simpan baru' },
+      { id: 'reuse', label: 'Ulang' },
+      { id: 'keep', label: 'Baru' },
     ],
     save: { auto: 'Simpan', mp4: 'Simpan video', mp3: 'Simpan audio', photo: 'Simpan foto' },
+    saveSelected: (n: number) => (n === 0 ? 'Pilih foto' : n === 1 ? 'Simpan 1 foto' : `Simpan ${n} foto`),
     preview: 'Pratinjau',
     previewing: 'Memuat…',
     lookup: 'Mencari…',
@@ -188,6 +200,10 @@ const COPY = {
     cancel: 'Batal',
     progressAria: 'Progres unduhan',
     previewTitle: 'Pratinjau',
+    galleryAria: 'Pilih foto',
+    selectAll: 'Pilih semua',
+    clearSelection: 'Hapus',
+    photoAlt: (n: number) => `Foto ${n}`,
     stale: 'Kedaluwarsa',
     pendingQuality: 'Kualitas pending',
     previouslySaved: 'Pernah disimpan',
@@ -241,6 +257,8 @@ function nextHistoryId(entries: readonly SiftHistoryEntry[]): number {
   return max + 1;
 }
 
+const nowMs = () => Date.now();
+
 export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const status = useSyncExternalStore(subscribeSiftEngine, siftEngineStatus);
   useReportWorkerStatus('sift', status, retrySiftEngine);
@@ -253,6 +271,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const [progress, setProgress] = useState<{ loaded: number; total: number | null }>({ loaded: 0, total: null });
   const [error, setError] = useState<SiftErrorCode | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [selectedPhotos, setSelectedPhotos] = useState<number[]>([]);
   const [items, setItems] = useState<SavedItem[]>([]);
   const [history, setHistory] = useState<SiftHistoryEntry[]>(() => readHistory());
   const [search, setSearch] = useState('');
@@ -277,17 +296,30 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   for (const item of items) sessionByHistoryId.set(item.historyId, item);
 
   const running = phase !== 'idle';
-  const canRun = !running && input.trim().length > 0 && status !== 'failed';
   const currentKey = previewOptionsKey(input, opts);
   const previewStale = !!preview && preview.key !== currentKey;
+  const galleryActive = !!preview && !previewStale && preview.plan.format === 'photo' && preview.plan.photos.length > 1;
+  const normalizedSelection = galleryActive ? normalizePhotoIndices(selectedPhotos, preview!.plan.photos.length) : [];
+  const selectionEmpty = galleryActive && normalizedSelection.length === 0;
+  const canRun = !running && input.trim().length > 0 && status !== 'failed';
+  const canSave = canRun && !selectionEmpty;
 
-  const findReusableSessionItem = (mediaId: string, mediaType: SiftPlan['media_type'], effectiveOpts: SiftOptions): SavedItem | undefined => {
+  const findReusableSessionItem = (
+    mediaId: string,
+    mediaType: SiftPlan['media_type'],
+    effectiveOpts: SiftOptions,
+    chosenIndices?: readonly number[],
+  ): SavedItem | undefined => {
     for (const entry of history) {
-      if (!matchesHistoryEntry(entry, mediaId, effectiveOpts, mediaType)) continue;
+      if (!matchesHistoryEntry(entry, mediaId, effectiveOpts, mediaType, chosenIndices)) continue;
       const live = sessionByHistoryId.get(entry.id);
       if (live) return live;
     }
     return undefined;
+  };
+
+  const togglePhoto = (idx: number) => {
+    setSelectedPhotos((prev) => (prev.includes(idx) ? prev.filter((n) => n !== idx) : [...prev, idx].sort((a, b) => a - b)));
   };
 
   const runPreview = async () => {
@@ -298,7 +330,8 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     setPhase('preview');
     try {
       const plan = await resolveClip(input, opts, ctl.signal);
-      setPreview({ plan, key: previewOptionsKey(input, opts) });
+      setPreview({ plan, key: previewOptionsKey(input, opts), createdAt: nowMs() });
+      setSelectedPhotos(plan.format === 'photo' ? plan.photos.map((p) => p.index) : []);
     } catch (err) {
       const code = err instanceof SiftFailure ? err.code : 'E_PROVIDER';
       if (code !== 'E_CANCELLED') setError(code);
@@ -308,7 +341,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     }
   };
 
-  const runDownload = async (overrideOpts?: SiftOptions, overrideInput?: string) => {
+  const runDownload = async (overrideOpts?: SiftOptions, overrideInput?: string, overrideSelection?: readonly number[]) => {
     const targetInput = overrideInput ?? input;
     const activeOpts = overrideOpts ?? opts;
     if (running || !targetInput.trim() || status === 'failed') return;
@@ -320,11 +353,38 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     setProgress({ loaded: 0, total: null });
     try {
       const key = previewOptionsKey(targetInput, activeOpts);
-      const plan = preview && preview.key === key ? preview.plan : await resolveClip(targetInput, activeOpts, ctl.signal);
-      setPreview({ plan, key });
+      const snapshotFresh = !!preview && preview.key === key && nowMs() - preview.createdAt < GALLERY_TTL_MS;
+      const plan = snapshotFresh ? preview.plan : await resolveClip(targetInput, activeOpts, ctl.signal);
+      const isDirectRetry = !!overrideSelection || !!overrideInput;
+
+      // Basalt 1.3.0: membuka galeri dulu saat pengguna langsung klik Simpan pada postingan multi-foto
+      if (!isDirectRetry && !snapshotFresh && plan.format === 'photo' && plan.photos.length > 1) {
+        setPreview({ plan, key, createdAt: nowMs() });
+        setSelectedPhotos(plan.photos.map((p) => p.index));
+        return;
+      }
+
+      if (!snapshotFresh) {
+        setPreview({ plan, key, createdAt: nowMs() });
+        setSelectedPhotos(plan.format === 'photo' ? plan.photos.map((p) => p.index) : []);
+      }
+
+      const chosenIndices =
+        plan.format === 'photo'
+          ? overrideSelection
+            ? normalizePhotoIndices(overrideSelection, plan.photos.length)
+            : snapshotFresh && plan.photos.length > 1
+              ? normalizePhotoIndices(selectedPhotos, plan.photos.length)
+              : plan.photos.map((p) => p.index)
+          : undefined;
+
+      if (plan.format === 'photo' && (!chosenIndices || chosenIndices.length === 0)) {
+        setError('E_SELECTION');
+        return;
+      }
 
       if (activeOpts.duplicate !== 'keep') {
-        const existing = findReusableSessionItem(plan.video_id, plan.media_type, activeOpts);
+        const existing = findReusableSessionItem(plan.video_id, plan.media_type, activeOpts, chosenIndices);
         if (existing) {
           const verified = await verifyBlobSha256(existing.blob, existing.sha256);
           if (verified) {
@@ -340,7 +400,12 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
 
       setPhase('download');
       setProgress({ loaded: 0, total: plan.size });
-      const result = await downloadClip(plan, (loaded, total) => setProgress({ loaded, total: total ?? plan.size }), ctl.signal);
+      const result = await downloadClip(
+        plan,
+        (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
+        ctl.signal,
+        chosenIndices,
+      );
 
       if (activeOpts.duplicate === 'auto') {
         const match = items.find(
@@ -348,7 +413,8 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             it.contentSha256 === result.contentSha256 &&
             it.plan.video_id === plan.video_id &&
             it.plan.format === plan.format &&
-            it.plan.with_audio === plan.with_audio,
+            it.plan.with_audio === plan.with_audio &&
+            (plan.format !== 'photo' || sameSelection(it.selectedPhotos, chosenIndices)),
         );
         if (match) {
           triggerDownload(match.blob, match.filename);
@@ -376,7 +442,8 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         bytes: result.blob.size,
         sha256: result.sha256,
         content_sha256: result.contentSha256,
-        photo_count: plan.photos.length,
+        photo_count: chosenIndices ? chosenIndices.length : plan.photos.length,
+        ...(plan.format === 'photo' ? { photo_total: plan.photos.length, selected_photos: chosenIndices } : {}),
         with_audio: plan.with_audio,
         quality: activeOpts.quality,
         naming: activeOpts.naming,
@@ -399,6 +466,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             contentSha256: result.contentSha256,
             status: 'downloaded' as const,
             opts: activeOpts,
+            selectedPhotos: chosenIndices,
           },
           ...prev,
         ].slice(0, SESSION_LIMIT),
@@ -439,6 +507,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       duplicate: 'auto',
     });
     setPreview(null);
+    setSelectedPhotos([]);
     setError(null);
     setView('download');
   };
@@ -456,10 +525,20 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         ? copy.lookup
         : phase === 'download'
           ? copy.downloading(pct, formatBytes(progress.loaded))
-          : copy.save[opts.format];
+          : galleryActive
+            ? copy.saveSelected(normalizedSelection.length)
+            : copy.save[opts.format];
 
   const previewMatches = preview
-    ? history.filter((entry) => matchesHistoryEntry(entry, preview.plan.video_id, opts, preview.plan.media_type))
+    ? history.filter((entry) =>
+        matchesHistoryEntry(
+          entry,
+          preview.plan.video_id,
+          opts,
+          preview.plan.media_type,
+          galleryActive && normalizedSelection.length > 0 ? normalizedSelection : undefined,
+        ),
+      )
     : [];
   const previewLive = previewMatches.map((entry) => sessionByHistoryId.get(entry.id)).find(Boolean) ?? null;
   const filteredHistory = filterHistory(history, search, formatFilter);
@@ -530,7 +609,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
 
             <section className="chop-panel" aria-label={copy.settingsAria}>
               <div className="chop-field">
-                <div className="chop-row">
+                <div className="chop-row sift-seg-row">
                   <span className="chop-label" id={`${uid}-format`}>
                     {copy.format}
                   </span>
@@ -551,7 +630,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
               </div>
               {showQuality && (
                 <div className="chop-field">
-                  <div className="chop-row">
+                  <div className="chop-row sift-seg-row">
                     <span className="chop-label" id={`${uid}-quality`}>
                       {copy.quality}
                     </span>
@@ -582,7 +661,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
               <details className="chop-advanced">
                 <summary>{copy.moreOptions}</summary>
                 <div className="chop-advanced-body">
-                  <div className="chop-row">
+                  <div className="chop-row sift-seg-row">
                     <span className="chop-label" id={`${uid}-naming`}>
                       {copy.naming}
                     </span>
@@ -594,7 +673,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                       ))}
                     </div>
                   </div>
-                  <div className="chop-row">
+                  <div className="chop-row sift-seg-row">
                     <span className="chop-label" id={`${uid}-duplicate`}>
                       {copy.duplicate}
                     </span>
@@ -623,15 +702,15 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             )}
 
             <div className="chop-actions">
-              <button type="button" className="chop-go" disabled={!canRun} onClick={() => void runDownload()}>
+              <button type="button" className="chop-go" disabled={!canSave} onClick={() => void runDownload()}>
                 {actionLabel}
               </button>
               {!running ? (
-                <button type="button" className="chop-btn is-ghost" disabled={!canRun} onClick={() => void runPreview()}>
+                <button type="button" className="chop-dry" disabled={!canRun} onClick={() => void runPreview()}>
                   {copy.preview}
                 </button>
               ) : (
-                <button type="button" className="chop-btn is-ghost" onClick={() => abortRef.current?.abort()}>
+                <button type="button" className="chop-dry" onClick={() => abortRef.current?.abort()}>
                   {copy.cancel}
                 </button>
               )}
@@ -688,6 +767,56 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                     {copy.reuse}
                   </button>
                 )}
+                {galleryActive && (
+                  <div className="sift-gallery" role="group" aria-label={copy.galleryAria}>
+                    <div className="sift-gal-bar">
+                      <span className="sift-gal-count">
+                        {normalizedSelection.length} / {preview.plan.photos.length}
+                      </span>
+                      <div className="sift-row-actions">
+                        <button
+                          type="button"
+                          className="chop-btn is-ghost sift-mini-btn"
+                          disabled={normalizedSelection.length === preview.plan.photos.length}
+                          onClick={() => setSelectedPhotos(preview.plan.photos.map((p) => p.index))}
+                        >
+                          {copy.selectAll}
+                        </button>
+                        <button
+                          type="button"
+                          className="chop-btn is-ghost sift-mini-btn"
+                          disabled={normalizedSelection.length === 0}
+                          onClick={() => setSelectedPhotos([])}
+                        >
+                          {copy.clearSelection}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="sift-gal-grid">
+                      {preview.plan.photos.map((photo) => {
+                        const checked = normalizedSelection.includes(photo.index);
+                        return (
+                          <button
+                            key={photo.index}
+                            type="button"
+                            className={`sift-gal-item${checked ? ' is-selected' : ''}`}
+                            aria-pressed={checked}
+                            aria-label={copy.photoAlt(photo.index)}
+                            onClick={() => togglePhoto(photo.index)}
+                          >
+                            <img src={photo.url} alt={copy.photoAlt(photo.index)} referrerPolicy="no-referrer" loading="lazy" />
+                            <span className="sift-gal-idx" aria-hidden>
+                              {photo.index}
+                            </span>
+                            <span className="sift-gal-check" aria-hidden>
+                              {checked ? '✓' : ''}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </section>
             )}
 
@@ -697,16 +826,21 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                 <ul className="chop-list" aria-label={copy.listAria}>
                   {items.map((item) => {
                     const name = item.plan.title.trim() || copy.untitled;
+                    const chosenCount = item.selectedPhotos?.length ?? item.plan.photos.length;
                     const badge =
                       item.plan.format === 'photo'
-                        ? item.plan.photos.length === 1 && !item.plan.with_audio
+                        ? chosenCount === 1 && !item.plan.with_audio
                           ? 'IMG'
                           : 'ZIP'
                         : item.plan.format.toUpperCase();
+                    const rangeNote =
+                      item.plan.format === 'photo' && item.selectedPhotos && item.selectedPhotos.length < item.plan.photos.length
+                        ? `${formatSelectionRange(item.selectedPhotos)} / ${item.plan.photos.length}`
+                        : '';
                     const meta = [
                       `@${item.plan.author}`,
                       formatDuration(item.plan.duration_s),
-                      variantLabel(item.plan.variant, lang, item.plan.photos.length),
+                      rangeNote || variantLabel(item.plan.variant, lang, chosenCount),
                       item.plan.format === 'photo' && item.plan.with_audio ? copy.withAudioMeta : '',
                       formatBytes(item.blob.size),
                     ].filter(Boolean);
@@ -742,7 +876,9 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                               type="button"
                               className="chop-btn is-ghost sift-mini-btn"
                               disabled={running}
-                              onClick={() => void runDownload({ ...item.opts, duplicate: 'keep' }, item.plan.canonical_url)}
+                              onClick={() =>
+                                void runDownload({ ...item.opts, duplicate: 'keep' }, item.plan.canonical_url, item.selectedPhotos)
+                              }
                             >
                               {copy.downloadAgain}
                             </button>
@@ -796,9 +932,17 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                   const expanded = expandedId === entry.id;
                   const verify = verifyMap[entry.id];
                   const name = entry.title.trim() || entry.media_id;
+                  const rangeMeta =
+                    entry.format === 'photo' &&
+                    entry.selected_photos &&
+                    entry.photo_total &&
+                    entry.selected_photos.length < entry.photo_total
+                      ? `${formatSelectionRange(entry.selected_photos)} / ${entry.photo_total}`
+                      : '';
                   const meta = [
                     entry.author ? `@${entry.author}` : '',
                     entry.format.toUpperCase(),
+                    rangeMeta,
                     entry.bytes ? formatBytes(entry.bytes) : '',
                     formatHistoryDate(entry.created_at, lang),
                   ].filter(Boolean);

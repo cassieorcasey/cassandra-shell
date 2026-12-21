@@ -11,6 +11,7 @@ import {
   MAX_IMAGE_PIXELS,
   MAX_PHOTOS,
   MIN_GAP_MS,
+  normalizePhotoIndices,
   parseReply,
   resolveOutputFilename,
   retryDelayMs,
@@ -264,8 +265,15 @@ async function downloadAlbum(
   plan: SiftPlan,
   onProgress: (loaded: number, total: number | null) => void,
   signal: AbortSignal,
+  selectedIndices?: readonly number[],
 ): Promise<DownloadResult> {
   if (!plan.photos.length || plan.photos.length > MAX_PHOTOS) throw new SiftFailure('E_IO');
+  const chosenIndices = selectedIndices ? normalizePhotoIndices(selectedIndices, plan.photos.length) : plan.photos.map((p) => p.index);
+  if (!chosenIndices.length) throw new SiftFailure('E_SELECTION');
+  const chosenSet = new Set(chosenIndices);
+  const chosenPhotos = plan.photos.filter((p) => chosenSet.has(p.index));
+  if (!chosenPhotos.length) throw new SiftFailure('E_SELECTION');
+
   const entries: ZipEntry[] = [];
   const members: SiftHistoryMember[] = [];
   let remaining = MAX_BYTES;
@@ -274,7 +282,7 @@ async function downloadAlbum(
   let firstBytes: Uint8Array<ArrayBuffer> | null = null;
   let firstHash = '';
 
-  for (const photo of plan.photos) {
+  for (const photo of chosenPhotos) {
     const stream = await fetchStream(photo.url, remaining, (loaded) => onProgress(doneBytes + loaded, null), signal);
     const head = readHead(stream.chunks, 16);
     const ext = detectImageExt(head);
@@ -305,20 +313,19 @@ async function downloadAlbum(
     doneBytes += stream.size;
   }
 
-  const contentSha256 = await computeAlbumFingerprint(members);
-
-  if (plan.photos.length === 1 && !plan.with_audio && firstExt && firstBytes) {
-    const filename = resolveOutputFilename(plan, firstExt);
+  if (chosenPhotos.length === 1 && !plan.with_audio && firstExt && firstBytes) {
+    const filename = resolveOutputFilename(plan, firstExt, chosenIndices);
     return {
       blob: new Blob([firstBytes], { type: imageMimeType(firstExt) }),
       filename,
       withAudio: false,
       sha256: firstHash,
-      contentSha256,
+      contentSha256: firstHash,
       members,
     };
   }
 
+  const contentSha256 = await computeAlbumFingerprint(members);
   const zipBytes = buildStoredZip(entries);
   const zipHash = await sha256Hex(zipBytes);
   return {
@@ -331,13 +338,14 @@ async function downloadAlbum(
   };
 }
 
-/** Unduh media (video/audio/album foto) dari CDN ke memori dengan progres; periksa ukuran, tanda tangan berkas, dan SHA-256. */
+/** Unduh media (video/audio/album foto atau foto pilihan) dari CDN ke memori dengan progres; periksa ukuran, tanda tangan berkas, dan SHA-256. */
 export async function downloadClip(
   plan: SiftPlan,
   onProgress: (loaded: number, total: number | null) => void,
   signal: AbortSignal,
+  selectedIndices?: readonly number[],
 ): Promise<DownloadResult> {
-  if (plan.format === 'photo') return downloadAlbum(plan, onProgress, signal);
+  if (plan.format === 'photo') return downloadAlbum(plan, onProgress, signal, selectedIndices);
 
   const audio = plan.format === 'mp3';
   const { chunks, size } = await fetchStream(plan.media_url, MAX_BYTES, onProgress, signal);

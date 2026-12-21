@@ -1,7 +1,7 @@
 import type { HomeLang } from '../lib/homeCopy';
 import { toolStorageKey } from './storage';
 
-export const SIFT_VERSION = 'Basalt 1.2.0';
+export const SIFT_VERSION = 'Basalt 1.3.0';
 export const TIKWM_API = 'https://www.tikwm.com/api/';
 /** Batas ukuran unduhan, sama dengan `max_bytes` bawaan di repo Sift. */
 export const MAX_BYTES = 500_000_000;
@@ -11,6 +11,8 @@ export const MAX_PHOTOS = 100;
 export const MAX_IMAGE_PIXELS = 50_000_000;
 /** Batas riwayat metadata permanen di browser. */
 export const MAX_HISTORY = 50;
+/** Masa berlaku snapshot galeri foto (10 menit, sama dengan Basalt 1.3.0). */
+export const GALLERY_TTL_MS = 10 * 60 * 1000;
 /** TikWM membatasi satu permintaan per detik. */
 export const MIN_GAP_MS = 1100;
 export const RETRY_DELAYS_MS = [1000, 3000] as const;
@@ -68,6 +70,8 @@ export interface SiftPlan {
   formats_available?: ('mp4' | 'mp3' | 'photo')[];
   audio_available?: boolean;
   photo_count?: number;
+  photo_total?: number;
+  selected_photos?: number[];
   quality_status?: 'pending' | 'standard';
 }
 
@@ -92,6 +96,8 @@ export interface SiftHistoryEntry {
   sha256: string;
   content_sha256: string;
   photo_count: number;
+  photo_total?: number;
+  selected_photos?: number[];
   with_audio: boolean;
   quality: SiftQuality;
   naming: SiftNaming;
@@ -104,6 +110,7 @@ export interface SiftHistoryEntry {
 export type SiftErrorCode =
   | 'E_INPUT'
   | 'E_FORMAT'
+  | 'E_SELECTION'
   | 'E_PRIVATE'
   | 'E_GEO'
   | 'E_NOT_FOUND'
@@ -129,6 +136,7 @@ export type PyReply<T> = { ok: true; value: T } | { ok: false; code: string; mes
 const KNOWN_CODES: ReadonlySet<string> = new Set<SiftErrorCode>([
   'E_INPUT',
   'E_FORMAT',
+  'E_SELECTION',
   'E_PRIVATE',
   'E_GEO',
   'E_NOT_FOUND',
@@ -232,8 +240,47 @@ export function formatPhotoMemberName(index: number, ext: SiftImageExt): string 
   return `${String(index).padStart(3, '0')}.${ext}`;
 }
 
-export function resolveOutputFilename(plan: SiftPlan, singleExt?: SiftImageExt): string {
-  if (plan.format === 'photo' && plan.photos.length === 1 && !plan.with_audio && singleExt) {
+export function normalizePhotoIndices(indices: readonly number[], total: number): number[] {
+  const unique = new Set<number>();
+  for (const idx of indices) {
+    if (Number.isInteger(idx) && idx >= 1 && idx <= total) unique.add(idx);
+  }
+  return Array.from(unique).sort((a, b) => a - b);
+}
+
+export function formatSelectionRange(indices: readonly number[]): string {
+  const sorted = Array.from(new Set(indices.filter((n) => Number.isInteger(n) && n >= 1))).sort((a, b) => a - b);
+  if (!sorted.length) return '';
+  const ranges: string[] = [];
+  let start = sorted[0];
+  let end = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === end + 1) {
+      end = sorted[i];
+    } else {
+      ranges.push(start === end ? String(start) : `${start}–${end}`);
+      start = sorted[i];
+      end = sorted[i];
+    }
+  }
+  ranges.push(start === end ? String(start) : `${start}–${end}`);
+  return ranges.join(', ');
+}
+
+export function sameSelection(a: readonly number[] | undefined, b: readonly number[] | undefined): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+export function resolveOutputFilename(plan: SiftPlan, singleExt?: SiftImageExt, selectedIndices?: readonly number[]): string {
+  const count = selectedIndices ? selectedIndices.length : plan.photos.length;
+  if (plan.format === 'photo' && count === 1 && !plan.with_audio && singleExt) {
+    const isSubset = plan.photos.length > 1 && !!selectedIndices;
+    if (isSubset) {
+      const idx = String(selectedIndices[0]).padStart(3, '0');
+      return plan.filename.replace(/\.zip$/i, `-${idx}.${singleExt}`);
+    }
     return plan.filename.replace(/\.zip$/i, `.${singleExt}`);
   }
   return plan.filename;
@@ -283,15 +330,32 @@ export function nextKeepFilename(filename: string, existingNames: Iterable<strin
   return `${base}-${Date.now()}${ext}`;
 }
 
-/** Cocokkan entri riwayat dengan permintaan saat ini (format, kualitas, audio, penamaan). */
-export function matchesHistoryEntry(entry: SiftHistoryEntry, mediaId: string, opts: SiftOptions, mediaType?: SiftMediaType): boolean {
+/** Cocokkan entri riwayat dengan permintaan saat ini (format, kualitas, audio, penamaan, indeks foto). */
+export function matchesHistoryEntry(
+  entry: SiftHistoryEntry,
+  mediaId: string,
+  opts: SiftOptions,
+  mediaType?: SiftMediaType,
+  selectedPhotos?: readonly number[],
+): boolean {
   if (entry.media_id !== mediaId) return false;
   if (mediaType && entry.media_type !== mediaType) return false;
   const wantedFormat = opts.format === 'auto' ? (entry.media_type === 'photo' ? 'photo' : 'mp4') : opts.format;
   if (entry.format !== wantedFormat) return false;
   if (entry.naming !== opts.naming) return false;
   if (wantedFormat === 'mp4' && entry.quality !== opts.quality) return false;
-  if (wantedFormat === 'photo' && entry.with_audio !== opts.withAudio) return false;
+  if (wantedFormat === 'photo') {
+    if (entry.with_audio !== opts.withAudio) return false;
+    if (selectedPhotos && selectedPhotos.length > 0) {
+      const entrySelection =
+        entry.selected_photos && entry.selected_photos.length > 0
+          ? entry.selected_photos
+          : entry.photo_count > 0
+            ? Array.from({ length: entry.photo_count }, (_, i) => i + 1)
+            : undefined;
+      if (!sameSelection(entrySelection, selectedPhotos)) return false;
+    }
+  }
   return true;
 }
 
@@ -345,6 +409,9 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
       ) {
         continue;
       }
+      const selected = Array.isArray(e.selected_photos)
+        ? e.selected_photos.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1)
+        : undefined;
       out.push({
         id: e.id,
         media_id: e.media_id,
@@ -359,6 +426,8 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         sha256: e.sha256,
         content_sha256: typeof e.content_sha256 === 'string' ? e.content_sha256 : e.sha256,
         photo_count: typeof e.photo_count === 'number' ? e.photo_count : 0,
+        ...(typeof e.photo_total === 'number' && Number.isInteger(e.photo_total) ? { photo_total: e.photo_total } : {}),
+        ...(selected && selected.length > 0 ? { selected_photos: selected } : {}),
         with_audio: Boolean(e.with_audio),
         quality: e.quality === 'hd' || e.quality === 'wm' ? e.quality : 'nowm',
         naming: e.naming === 'title' ? 'title' : 'id',
@@ -433,6 +502,7 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
   en: {
     E_INPUT: 'Paste a TikTok /video/ or /photo/ link, or a short vm.tiktok.com link.',
     E_FORMAT: 'That format does not match this post. Pick Auto to detect it.',
+    E_SELECTION: 'Select at least one valid photo.',
     E_PRIVATE: 'This post is private or has been removed.',
     E_GEO: 'This post is not available in the provider’s region.',
     E_NOT_FOUND: 'The provider could not find this post.',
@@ -448,6 +518,7 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
   id: {
     E_INPUT: 'Tempel tautan TikTok /video/, /photo/, atau vm.tiktok.com.',
     E_FORMAT: 'Format tidak cocok dengan postingan ini. Pilih Otomatis.',
+    E_SELECTION: 'Pilih minimal satu foto yang valid.',
     E_PRIVATE: 'Postingan ini privat atau sudah dihapus.',
     E_GEO: 'Postingan ini tidak tersedia di wilayah penyedia.',
     E_NOT_FOUND: 'Penyedia tidak menemukan postingan ini.',

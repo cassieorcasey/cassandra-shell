@@ -7,7 +7,9 @@ import {
   filterHistory,
   formatDuration,
   formatPhotoMemberName,
+  formatSelectionRange,
   formatShortHash,
+  GALLERY_TTL_MS,
   HISTORY_KEY,
   imageMimeType,
   isRateLimitMessage,
@@ -15,11 +17,13 @@ import {
   looksLikeMedia,
   matchesHistoryEntry,
   nextKeepFilename,
+  normalizePhotoIndices,
   parseHistory,
   parseReply,
   previewOptionsKey,
   resolveOutputFilename,
   retryDelayMs,
+  sameSelection,
   sha256Hex,
   SIFT_VERSION,
   siftErrorMessage,
@@ -60,9 +64,10 @@ const sampleEntry = (over: Partial<SiftHistoryEntry> = {}): SiftHistoryEntry => 
   ...over,
 });
 
-test('SIFT_VERSION matches Basalt 1.2.0 and uses scoped history storage key', () => {
-  expect(SIFT_VERSION).toBe('Basalt 1.2.0');
+test('SIFT_VERSION matches Basalt 1.3.0 and exposes scoped history key and gallery TTL', () => {
+  expect(SIFT_VERSION).toBe('Basalt 1.3.0');
   expect(HISTORY_KEY).toBe('tools.sift.history');
+  expect(GALLERY_TTL_MS).toBe(600_000);
   expect(DEFAULTS.duplicate).toBe('auto');
 });
 
@@ -89,7 +94,17 @@ test('detectImageExt recognizes JPEG, PNG, and WebP magic bytes only', () => {
   expect(formatPhotoMemberName(12, 'webp')).toBe('012.webp');
 });
 
-test('resolveOutputFilename saves single photo without audio directly as image', () => {
+test('normalizePhotoIndices, formatSelectionRange, and sameSelection handle subsets cleanly', () => {
+  expect(normalizePhotoIndices([5, 1, 3, 1, 99, 0, 2.5], 7)).toEqual([1, 3, 5]);
+  expect(formatSelectionRange([1, 3, 5, 6, 7])).toBe('1, 3, 5–7');
+  expect(formatSelectionRange([4])).toBe('4');
+  expect(formatSelectionRange([])).toBe('');
+  expect(sameSelection([1, 3], [1, 3])).toBe(true);
+  expect(sameSelection([1, 3], [1, 2])).toBe(false);
+  expect(sameSelection([1, 3], undefined)).toBe(false);
+});
+
+test('resolveOutputFilename saves single photo or single subset slide directly as image', () => {
   const basePlan: SiftPlan = {
     canonical_url: 'https://www.tiktok.com/@a/photo/1',
     video_id: '1',
@@ -110,12 +125,19 @@ test('resolveOutputFilename saves single photo without audio directly as image',
   };
   expect(resolveOutputFilename(basePlan, 'jpg')).toBe('a-1.jpg');
   expect(resolveOutputFilename({ ...basePlan, with_audio: true }, 'jpg')).toBe('a-1.zip');
-  expect(
-    resolveOutputFilename(
-      { ...basePlan, photos: [{ index: 1, url: 'https://example.org/1' }, { index: 2, url: 'https://example.org/2' }] },
-      'png',
-    ),
-  ).toBe('a-1.zip');
+
+  const multiPlan: SiftPlan = {
+    ...basePlan,
+    photos: [
+      { index: 1, url: 'https://example.org/1' },
+      { index: 2, url: 'https://example.org/2' },
+      { index: 3, url: 'https://example.org/3' },
+    ],
+  };
+  expect(resolveOutputFilename(multiPlan, 'png')).toBe('a-1.zip');
+  expect(resolveOutputFilename(multiPlan, 'webp', [3])).toBe('a-1-003.webp');
+  expect(resolveOutputFilename(multiPlan, 'jpg', [1, 3])).toBe('a-1.zip');
+  expect(resolveOutputFilename({ ...multiPlan, with_audio: true }, 'jpg', [3])).toBe('a-1.zip');
 });
 
 test('nextKeepFilename adds numeric suffixes case-insensitively', () => {
@@ -136,23 +158,43 @@ test('sha256Hex and album fingerprint produce deterministic digests excluding ar
   expect(await computeAlbumFingerprint(members)).toBe(await computeAlbumFingerprint([members[0]]));
 });
 
-test('matchesHistoryEntry, filterHistory, parseHistory, and previewOptionsKey work as expected', () => {
+test('matchesHistoryEntry distinguishes selected photo indices and legacy full albums', () => {
   const entry = sampleEntry();
   expect(matchesHistoryEntry(entry, '123', DEFAULTS, 'video')).toBe(true);
   expect(matchesHistoryEntry(entry, '123', { ...DEFAULTS, quality: 'hd' }, 'video')).toBe(false);
   expect(matchesHistoryEntry(entry, '123', { ...DEFAULTS, format: 'mp3' }, 'video')).toBe(false);
   expect(matchesHistoryEntry(entry, '999', DEFAULTS, 'video')).toBe(false);
 
-  const photo = sampleEntry({ id: 2, media_id: '456', media_type: 'photo', format: 'photo', title: 'Sunset', author: 'bob', with_audio: true });
-  expect(matchesHistoryEntry(photo, '456', { ...DEFAULTS, format: 'photo', withAudio: true }, 'photo')).toBe(true);
-  expect(matchesHistoryEntry(photo, '456', { ...DEFAULTS, format: 'photo', withAudio: false }, 'photo')).toBe(false);
+  const subset = sampleEntry({
+    id: 2,
+    media_id: '456',
+    media_type: 'photo',
+    format: 'photo',
+    title: 'Sunset',
+    author: 'bob',
+    with_audio: false,
+    photo_count: 2,
+    photo_total: 5,
+    selected_photos: [1, 3],
+  });
+  expect(matchesHistoryEntry(subset, '456', { ...DEFAULTS, format: 'photo' }, 'photo', [1, 3])).toBe(true);
+  expect(matchesHistoryEntry(subset, '456', { ...DEFAULTS, format: 'photo' }, 'photo', [1, 2])).toBe(false);
+  expect(matchesHistoryEntry(subset, '456', { ...DEFAULTS, format: 'photo', withAudio: true }, 'photo', [1, 3])).toBe(false);
 
-  expect(filterHistory([entry, photo], 'sunset', 'all').map((e) => e.id)).toEqual([2]);
-  expect(filterHistory([entry, photo], '', 'mp4').map((e) => e.id)).toEqual([1]);
-  expect(filterHistory([entry, photo], '456', 'photo').map((e) => e.id)).toEqual([2]);
+  // Legacy Basalt 1.2.0 full album without selected_photos still matches [1..photo_count]
+  const legacyFull = sampleEntry({ id: 3, media_id: '789', media_type: 'photo', format: 'photo', photo_count: 3, with_audio: false });
+  expect(matchesHistoryEntry(legacyFull, '789', { ...DEFAULTS, format: 'photo' }, 'photo', [1, 2, 3])).toBe(true);
+  expect(matchesHistoryEntry(legacyFull, '789', { ...DEFAULTS, format: 'photo' }, 'photo', [1, 3])).toBe(false);
+
+  expect(filterHistory([entry, subset], 'sunset', 'all').map((e) => e.id)).toEqual([2]);
+  expect(filterHistory([entry, subset], '', 'mp4').map((e) => e.id)).toEqual([1]);
+  expect(filterHistory([entry, subset], '456', 'photo').map((e) => e.id)).toEqual([2]);
 
   expect(parseHistory('not-json')).toEqual([]);
-  expect(parseHistory(JSON.stringify([entry, { bad: true }])).map((e) => e.id)).toEqual([1]);
+  const parsed = parseHistory(JSON.stringify([subset, { bad: true }]));
+  expect(parsed).toHaveLength(1);
+  expect(parsed[0].photo_total).toBe(5);
+  expect(parsed[0].selected_photos).toEqual([1, 3]);
 
   expect(previewOptionsKey(' https://tiktok.com/@a/video/1 ', DEFAULTS)).toBe(
     previewOptionsKey('https://tiktok.com/@a/video/1', { ...DEFAULTS, duplicate: 'keep' }),
@@ -167,14 +209,9 @@ test('parseReply unwraps ok replies and throws typed failures', () => {
   expect(parseReply<{ a: number }>('{"ok":true,"value":{"a":1}}')).toEqual({ a: 1 });
   expect(() => parseReply('{"ok":false,"code":"E_PRIVATE","message":"x"}')).toThrowError(SiftFailure);
   try {
-    parseReply('{"ok":false,"code":"E_PRIVATE","message":"x"}');
+    parseReply('{"ok":false,"code":"E_SELECTION","message":"x"}');
   } catch (err) {
-    expect((err as SiftFailure).code).toBe('E_PRIVATE');
-  }
-  try {
-    parseReply('{"ok":false,"code":"E_FORMAT","message":"x"}');
-  } catch (err) {
-    expect((err as SiftFailure).code).toBe('E_FORMAT');
+    expect((err as SiftFailure).code).toBe('E_SELECTION');
   }
   try {
     parseReply('{"ok":false,"code":"E_WHATEVER","message":"x"}');
@@ -220,6 +257,7 @@ test('every error code has a message in English and Indonesian', () => {
   for (const code of [
     'E_INPUT',
     'E_FORMAT',
+    'E_SELECTION',
     'E_PRIVATE',
     'E_GEO',
     'E_NOT_FOUND',

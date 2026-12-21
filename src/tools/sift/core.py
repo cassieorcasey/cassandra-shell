@@ -1,10 +1,11 @@
-"""Sift (Basalt 1.2.0) core for the browser.
+"""Sift (Basalt 1.3.0) core for the browser.
 
 Salinan ringan dari cassieorcasey/sift (paket `tkdl`): validasi URL TikTok (video,
 foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian,
-penamaan berkas, serta metadata pratinjau & deteksi duplikat. Jaringan (fetch TikWM +
-unduh CDN) dikerjakan JavaScript karena Pyodide tidak punya soket; yang di sini hanya
-aturan murni, tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban berupa string JSON.
+seleksi foto parsial, penamaan berkas, serta metadata pratinjau & deteksi duplikat.
+Jaringan (fetch TikWM + unduh CDN) dikerjakan JavaScript karena Pyodide tidak punya
+soket; yang di sini hanya aturan murni, tanpa `requests`, SQLite, atau FFmpeg. Semua
+jawaban berupa string JSON.
 """
 
 import json
@@ -22,6 +23,17 @@ class SiftError(Exception):
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
+
+
+def normalize_indices(values, total):
+    if not isinstance(values, (list, tuple)) or not values or len(values) > MAX_PHOTOS:
+        raise SiftError("E_SELECTION", "Pilih minimal satu foto.")
+    if any(type(i) is not int or i <= 0 for i in values):
+        raise SiftError("E_SELECTION", "Nomor foto harus bilangan bulat positif.")
+    indices = sorted(set(values))
+    if indices[-1] > total:
+        raise SiftError("E_SELECTION", f"Nomor foto di luar galeri ({total} foto).")
+    return indices
 
 
 def slug(text):
@@ -215,6 +227,8 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "formats_available": formats_available,
             "audio_available": audio_available,
             "photo_count": photo_count,
+            "photo_total": photo_count,
+            "selected_photos": [p["index"] for p in meta["photos"]],
             "quality_status": "standard",
         }
 

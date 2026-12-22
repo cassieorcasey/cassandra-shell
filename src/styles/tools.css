@@ -5236,6 +5236,12 @@
   background: var(--surface-raised);
 }
 
+.dock-min-btn > .glyph {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
 .dock-min-label {
   white-space: nowrap;
 }

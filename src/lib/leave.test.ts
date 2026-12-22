@@ -31,22 +31,22 @@ afterEach(() => {
 describe('Projects navigation', () => {
   it('schedules a single navigation and unlocks only when the document is restored', () => {
     const { restore, clear } = setup();
-    leaveTo('/cassandra-shell/tools/', false);
-    leaveTo('/cassandra-shell/tools/', false);
+    leaveTo('/csOS/tools/', false);
+    leaveTo('/csOS/tools/', false);
     expect(classList.add).toHaveBeenCalledTimes(1);
     expect(assign).not.toHaveBeenCalled();
     vi.runAllTimers();
-    expect(assign).toHaveBeenCalledExactlyOnceWith('/cassandra-shell/tools/');
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/csOS/tools/');
 
     restore(false);
     expect(classList.remove).not.toHaveBeenCalled();
-    leaveTo('/cassandra-shell/tools/', false);
+    leaveTo('/csOS/tools/', false);
     vi.runAllTimers();
     expect(assign).toHaveBeenCalledTimes(1);
 
     restore(true);
     expect(classList.remove).toHaveBeenCalledExactlyOnceWith('page-is-exiting');
-    leaveTo('/cassandra-shell/tools/', false);
+    leaveTo('/csOS/tools/', false);
     vi.runAllTimers();
     expect(assign).toHaveBeenCalledTimes(2);
     restore(true);
@@ -55,9 +55,9 @@ describe('Projects navigation', () => {
 
   it('navigates immediately if system motion is reduced after the page was opened', () => {
     const { restore, clear } = setup(true);
-    leaveTo('/cassandra-shell/tools/', false);
-    leaveTo('/cassandra-shell/tools/', false);
-    expect(assign).toHaveBeenCalledExactlyOnceWith('/cassandra-shell/tools/');
+    leaveTo('/csOS/tools/', false);
+    leaveTo('/csOS/tools/', false);
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/csOS/tools/');
     expect(classList.add).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
     restore(true);

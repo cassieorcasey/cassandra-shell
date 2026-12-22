@@ -2,7 +2,7 @@
 
 [English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
 
-Live: https://cassieorcasey.github.io/cassandra-shell/
+Live: https://cassieorcasey.github.io/csOS/
 
 ---
 

@@ -4,10 +4,10 @@ import { defineConfig } from 'vite'
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
-// Situs dilayani di https://cassieorcasey.github.io/cassandra-shell/
-// Dua halaman: Home (index.html) dan desktop Tools (tools/index.html → /cassandra-shell/tools/)
+// Situs dilayani di https://cassieorcasey.github.io/csOS/
+// Dua halaman: Home (index.html) dan desktop Tools (tools/index.html → /csOS/tools/)
 export default defineConfig({
-  base: '/cassandra-shell/',
+  base: '/csOS/',
   plugins: [react()],
   build: {
     rolldownOptions: {

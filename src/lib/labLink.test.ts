@@ -10,21 +10,21 @@ describe('labLink', () => {
   });
 
   it('builds /tools/ URL when baseUrl is provided', () => {
-    expect(buildLabUrl({}, '/cassandra-shell/')).toBe('/cassandra-shell/tools/');
-    expect(buildLabUrl({ open: 'localkey', preset: 'passphrase-24' }, '/cassandra-shell/')).toBe(
-      '/cassandra-shell/tools/?open=localkey&preset=passphrase-24',
+    expect(buildLabUrl({}, '/csOS/')).toBe('/csOS/tools/');
+    expect(buildLabUrl({ open: 'localkey', preset: 'passphrase-24' }, '/csOS/')).toBe(
+      '/csOS/tools/?open=localkey&preset=passphrase-24',
     );
-    expect(buildLabUrl({ folder: 'media' }, '/cassandra-shell/')).toBe('/cassandra-shell/tools/?folder=media');
-    expect(buildLabUrl({ lang: 'id' }, '/cassandra-shell/')).toBe('/cassandra-shell/tools/?lang=id');
-    expect(buildLabUrl({ lang: 'en' }, '/cassandra-shell/')).toBe('/cassandra-shell/tools/');
-    expect(buildLabUrl({ open: 'vertex', lang: 'id' }, '/cassandra-shell/')).toBe(
-      '/cassandra-shell/tools/?open=vertex&lang=id',
+    expect(buildLabUrl({ folder: 'media' }, '/csOS/')).toBe('/csOS/tools/?folder=media');
+    expect(buildLabUrl({ lang: 'id' }, '/csOS/')).toBe('/csOS/tools/?lang=id');
+    expect(buildLabUrl({ lang: 'en' }, '/csOS/')).toBe('/csOS/tools/');
+    expect(buildLabUrl({ open: 'vertex', lang: 'id' }, '/csOS/')).toBe(
+      '/csOS/tools/?open=vertex&lang=id',
     );
   });
 
   it('builds Home URL and reads lang from search safely', () => {
-    expect(buildHomeUrl('/cassandra-shell/', 'en')).toBe('/cassandra-shell/');
-    expect(buildHomeUrl('/cassandra-shell/', 'id')).toBe('/cassandra-shell/?lang=id');
+    expect(buildHomeUrl('/csOS/', 'en')).toBe('/csOS/');
+    expect(buildHomeUrl('/csOS/', 'id')).toBe('/csOS/?lang=id');
     expect(readLangFromSearch('')).toBe('en');
     expect(readLangFromSearch('?lang=id')).toBe('id');
     expect(readLangFromSearch('?open=vertex&lang=id')).toBe('id');

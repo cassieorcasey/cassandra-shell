@@ -10,7 +10,7 @@ Fokus iframe dipicu manual (iframe.focus() + event blur di window, yang biasanya
 saat fokus masuk iframe). WebKit tidak diuji; alur persis iPhone tetap perlu dicoba di perangkat.
 
 Pakai: jalankan `npm run dev` dulu, lalu
-    python scripts/tbstale.py [URL]        (bawaan: http://localhost:5173/cassandra-shell/)
+    python scripts/tbstale.py [URL]        (bawaan: http://localhost:5173/csOS/)
 Butuh: pip install playwright && python -m playwright install chromium
 Keluar dengan kode 1 bila ada siklus yang gagal.
 """
@@ -19,7 +19,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173/cassandra-shell/"
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173/csOS/"
 APP = "synthesis"
 CYCLES = 3
 

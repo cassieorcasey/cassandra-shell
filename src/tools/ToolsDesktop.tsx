@@ -701,8 +701,7 @@ export function ToolsDesktop() {
               aria-label={labCopy.dock.restore(label)}
               title={labCopy.dock.restore(label)}
             >
-              {mw.win.kind === 'app' ? <ProjectTile id={mw.win.id} size={22} /> : <FolderIcon kind="projects" />}
-              <span className="dock-min-label">{label}</span>
+              {mw.win.kind === 'app' ? <ProjectTile id={mw.win.id} size={24} /> : <FolderIcon kind="projects" />}
             </button>
           );
         })}

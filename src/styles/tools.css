@@ -5192,10 +5192,11 @@
 }
 
 .dock-sep {
+  align-self: center;
   width: 1px;
   height: 28px;
   background: var(--glass-border);
-  margin: 0 4px;
+  margin: 0 2px;
   position: relative;
   z-index: 1;
 }
@@ -5203,18 +5204,17 @@
 .dock-min-btn {
   position: relative;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  align-self: center;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
   height: 40px;
-  padding: 0 11px;
+  padding: 0;
   border-radius: 12px;
   border: 1px solid var(--glass-border);
   background: var(--surface-card);
   color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 600;
   cursor: pointer;
   animation: dock-min-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
   transition: transform 140ms ease, background-color 140ms ease;
@@ -5238,12 +5238,8 @@
 
 .dock-min-btn > .glyph {
   flex: none;
-  width: 22px;
-  height: 22px;
-}
-
-.dock-min-label {
-  white-space: nowrap;
+  width: 24px;
+  height: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5258,9 +5254,6 @@
     font-size: 11px;
   }
   .tw-ctrl-btn {
-    display: none;
-  }
-  .dock-min-label {
     display: none;
   }
 }

@@ -1,4 +1,4 @@
-import type { ChopMode } from './chop';
+import type { ChopMode, ChopOutputFormat } from './chop';
 import type { ChopWorkerFile, ChopWorkerOptions, FromChopWorker, ToChopWorker } from './chop.worker';
 
 export type ChopEngineStatus = 'loading' | 'ready' | 'failed';
@@ -9,6 +9,7 @@ export type ChopFileEvent =
       fileId: string;
       sourceName: string;
       outputName: string;
+      formatId: ChopOutputFormat;
       inputBytes: number;
       outputBytes: number;
       width: number;
@@ -34,8 +35,11 @@ interface ActiveJob {
   resolve: (completed: boolean) => void;
 }
 
+const DEFAULT_FORMATS: readonly ChopOutputFormat[] = ['webp', 'jpeg', 'png'];
+
 let worker: Worker | null = null;
 let status: ChopEngineStatus = 'loading';
+let availableFormats: readonly ChopOutputFormat[] = DEFAULT_FORMATS;
 let seq = 0;
 const subs = new Set<() => void>();
 const jobs = new Map<number, ActiveJob>();
@@ -51,12 +55,14 @@ const dropJobs = () => {
 };
 
 function start() {
+  availableFormats = DEFAULT_FORMATS;
   setStatus('loading');
   const w = new Worker(new URL('./chop.worker.ts', import.meta.url), { type: 'module' });
   worker = w;
   w.onmessage = ({ data }: MessageEvent<FromChopWorker>) => {
     if (w !== worker) return; // worker lama sesudah retry
     if (data.type === 'ready') {
+      availableFormats = data.availableFormats;
       setStatus('ready');
       return;
     }
@@ -73,6 +79,7 @@ function start() {
         fileId: data.fileId,
         sourceName: data.sourceName,
         outputName: data.outputName,
+        formatId: data.formatId,
         inputBytes: data.inputBytes,
         outputBytes: data.outputBytes,
         width: data.width,
@@ -117,6 +124,7 @@ export const subscribeChopEngine = (f: () => void) => {
 };
 
 export const chopEngineStatus = () => status;
+export const chopAvailableFormats = () => availableFormats;
 
 export function processChopBatch(
   files: readonly ChopWorkerFile[],

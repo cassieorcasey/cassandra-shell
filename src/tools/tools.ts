@@ -64,8 +64,8 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'chop',
     name: 'Chop',
-    version: 'Slice 1.0',
-    tagline: 'Adaptive WebP compression, resize, and marks.',
+    version: 'Slice 2.0-beta.1',
+    tagline: 'Verified multi-format image compression, resize, and marks.',
     folder: 'tools',
     subfolder: 'media',
     size: { w: 540, h: 720 },

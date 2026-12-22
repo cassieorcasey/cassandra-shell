@@ -1,16 +1,30 @@
 import {
-  outputWebpName,
+  formatExtension,
+  outputNameForFormat,
+  parseOutputFormat,
+  type ChopCompatibility,
   type ChopEffort,
+  type ChopFormat,
   type ChopMode,
+  type ChopOutputFormat,
+  type ChopStrategy,
   type IfNotSmallerPolicy,
   type MetadataPolicy,
   type WatermarkMode,
 } from './chop';
+import codecsAvifSource from './chop/codecs/avif.py?raw';
+import codecsBaseSource from './chop/codecs/base.py?raw';
+import codecsInitSource from './chop/codecs/__init__.py?raw';
+import codecsJpegSource from './chop/codecs/jpeg.py?raw';
+import codecsPngSource from './chop/codecs/png.py?raw';
+import codecsWebpSource from './chop/codecs/webp.py?raw';
 import encoderSource from './chop/encoder.py?raw';
 import optimizerSource from './chop/optimizer.py?raw';
 import fontUrl from './chop/PlusJakartaSans-SemiBold.ttf?url';
 import processorSource from './chop/processor.py?raw';
 import qualitySource from './chop/quality.py?raw';
+import searchProfileSource from './chop/search-profile.json?raw';
+import searchSource from './chop/search.py?raw';
 import { PYODIDE_URL } from './localkey';
 
 interface PyBridgeResult {
@@ -18,6 +32,8 @@ interface PyBridgeResult {
   skipped: boolean;
   reason: string;
   selected_mode: string;
+  format_id: string;
+  output_path: string;
   input_bytes: number;
   output_bytes: number;
   width: number;
@@ -26,7 +42,13 @@ interface PyBridgeResult {
   destroy(): void;
 }
 
+interface PyFormatList {
+  toJs(): string[];
+  destroy(): void;
+}
+
 interface PyBridge {
+  list_formats(): PyFormatList;
   run_one(
     src: string,
     dst: string,
@@ -40,6 +62,9 @@ interface PyBridge {
     effort: string,
     metadata: string,
     ifNotSmaller: string,
+    requestedFormat: string,
+    compatibility: string,
+    strategy: string,
   ): PyBridgeResult;
 }
 
@@ -62,6 +87,9 @@ export interface ChopWorkerFile {
 }
 
 export interface ChopWorkerOptions {
+  format: ChopFormat;
+  compatibility: ChopCompatibility;
+  strategy: ChopStrategy;
   mode: ChopMode;
   effort: ChopEffort;
   metadata: MetadataPolicy;
@@ -79,7 +107,7 @@ export type ToChopWorker =
   | { type: 'process'; jobId: number; files: ChopWorkerFile[]; opts: ChopWorkerOptions };
 
 export type FromChopWorker =
-  | { type: 'ready' }
+  | { type: 'ready'; availableFormats: ChopOutputFormat[] }
   | { type: 'failed' }
   | {
       type: 'file-done';
@@ -87,6 +115,7 @@ export type FromChopWorker =
       fileId: string;
       sourceName: string;
       outputName: string;
+      formatId: ChopOutputFormat;
       inputBytes: number;
       outputBytes: number;
       width: number;
@@ -122,7 +151,19 @@ const OUT_DIR = '/tmp/chop_out';
 const BRIDGE_PY = `from pathlib import Path
 from types import SimpleNamespace
 from PIL import features
+from src.codecs import probe
 from src.processor import ProcessingOptions, process_image
+
+
+def list_formats():
+    found = []
+    for name in ("webp", "jpeg", "png", "avif"):
+        try:
+            if probe(name, True).available:
+                found.append(name)
+        except Exception:
+            continue
+    return found
 
 
 def run_one(
@@ -138,9 +179,12 @@ def run_one(
     effort,
     metadata,
     if_not_smaller,
+    requested_format,
+    compatibility,
+    strategy,
 ):
     try:
-        if not features.check("webp"):
+        if requested_format == "webp" and not features.check("webp"):
             raise OSError("This Pillow build lacks WebP support")
         if wm_mode == "text":
             watermark = wm_text
@@ -157,6 +201,9 @@ def run_one(
             effort=str(effort),
             metadata=str(metadata),
             if_not_smaller=str(if_not_smaller),
+            requested_format=str(requested_format),
+            compatibility=str(compatibility),
+            strategy=str(strategy),
         )
         res = process_image(Path(src), Path(dst), options)
         selected_mode = str(mode)
@@ -169,6 +216,8 @@ def run_one(
             skipped=False,
             reason="",
             selected_mode=selected_mode,
+            format_id=str(res.format_id or requested_format),
+            output_path=str(res.destination),
             input_bytes=int(res.input_bytes),
             output_bytes=int(res.output_bytes),
             width=int(res.width),
@@ -183,6 +232,8 @@ def run_one(
                 skipped=True,
                 reason="not_smaller",
                 selected_mode="",
+                format_id="",
+                output_path="",
                 input_bytes=0,
                 output_bytes=0,
                 width=0,
@@ -194,6 +245,8 @@ def run_one(
             skipped=False,
             reason="",
             selected_mode="",
+            format_id="",
+            output_path="",
             input_bytes=0,
             output_bytes=0,
             width=0,
@@ -205,6 +258,7 @@ def run_one(
 interface LoadedRuntime {
   py: Pyodide;
   bridge: PyBridge;
+  availableFormats: ChopOutputFormat[];
   numpyLoaded: boolean;
 }
 
@@ -228,6 +282,22 @@ function parseSelectedMode(raw: string, fallback: ChopMode): ChopMode {
   return raw === 'visual' || raw === 'lossless' || raw === 'legacy' ? raw : fallback;
 }
 
+function readAvailableFormats(bridge: PyBridge): ChopOutputFormat[] {
+  const proxy = bridge.list_formats();
+  try {
+    const raw = proxy.toJs();
+    const out: ChopOutputFormat[] = [];
+    for (const item of raw) {
+      if (item === 'webp' || item === 'jpeg' || item === 'png' || item === 'avif') {
+        out.push(item);
+      }
+    }
+    return out.length ? out : ['webp', 'jpeg', 'png'];
+  } finally {
+    proxy.destroy();
+  }
+}
+
 async function load(): Promise<LoadedRuntime> {
   const [{ loadPyodide }, fontBytes] = await Promise.all([
     import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`) as Promise<{
@@ -241,7 +311,8 @@ async function load(): Promise<LoadedRuntime> {
   const py = await loadPyodide({ indexURL: PYODIDE_URL });
   await py.loadPackage('pillow');
   const srcDir = `${ROOT}/src`;
-  py.FS.mkdirTree(srcDir);
+  const codecsDir = `${srcDir}/codecs`;
+  py.FS.mkdirTree(codecsDir);
   py.FS.mkdirTree(IN_DIR);
   py.FS.mkdirTree(OUT_DIR);
   if (fontBytes) {
@@ -254,18 +325,27 @@ async function load(): Promise<LoadedRuntime> {
   py.FS.writeFile(`${srcDir}/encoder.py`, encoderSource);
   py.FS.writeFile(`${srcDir}/quality.py`, qualitySource);
   py.FS.writeFile(`${srcDir}/optimizer.py`, optimizerSource);
+  py.FS.writeFile(`${srcDir}/search.py`, searchSource);
+  py.FS.writeFile(`${srcDir}/search-profile.json`, searchProfileSource);
+  py.FS.writeFile(`${codecsDir}/__init__.py`, codecsInitSource);
+  py.FS.writeFile(`${codecsDir}/base.py`, codecsBaseSource);
+  py.FS.writeFile(`${codecsDir}/webp.py`, codecsWebpSource);
+  py.FS.writeFile(`${codecsDir}/jpeg.py`, codecsJpegSource);
+  py.FS.writeFile(`${codecsDir}/png.py`, codecsPngSource);
+  py.FS.writeFile(`${codecsDir}/avif.py`, codecsAvifSource);
   py.FS.writeFile(`${ROOT}/_chop_bridge.py`, BRIDGE_PY);
   py.runPython(`import sys\nif "${ROOT}" not in sys.path:\n    sys.path.insert(0, "${ROOT}")`);
   const bridge = py.pyimport('_chop_bridge');
-  return { py, bridge, numpyLoaded: false };
+  const availableFormats = readAvailableFormats(bridge);
+  return { py, bridge, availableFormats, numpyLoaded: false };
 }
 
 ctx.onmessage = async ({ data }) => {
   if (data.type === 'load') {
     runtime ??= load();
     try {
-      await runtime;
-      ctx.postMessage({ type: 'ready' });
+      const loaded = await runtime;
+      ctx.postMessage({ type: 'ready', availableFormats: loaded.availableFormats });
     } catch (err) {
       console.error(err);
       runtime = null;
@@ -329,7 +409,11 @@ ctx.onmessage = async ({ data }) => {
     for (let i = 0; i < data.files.length; i++) {
       const file = data.files[i];
       const srcPath = `${IN_DIR}/job_${data.jobId}_${i}${safeExt(file.name)}`;
-      const dstPath = `${OUT_DIR}/job_${data.jobId}_${i}.webp`;
+      const dstPath =
+        opts.format === 'auto'
+          ? `${OUT_DIR}/job_${data.jobId}_${i}.auto`
+          : `${OUT_DIR}/job_${data.jobId}_${i}${formatExtension(opts.format)}`;
+      let actualDstPath: string | null = null;
       try {
         py.FS.writeFile(srcPath, new Uint8Array(file.bytes));
         const res = bridge.run_one(
@@ -345,6 +429,9 @@ ctx.onmessage = async ({ data }) => {
           opts.effort,
           opts.metadata,
           opts.ifNotSmaller,
+          opts.format,
+          opts.compatibility,
+          opts.strategy,
         );
         try {
           if (res.skipped) {
@@ -364,7 +451,10 @@ ctx.onmessage = async ({ data }) => {
               message: res.error || 'Failed to process image.',
             });
           } else {
-            const raw = py.FS.readFile(dstPath);
+            const fallbackFormat = opts.format === 'auto' ? 'webp' : opts.format;
+            const formatId = parseOutputFormat(res.format_id, fallbackFormat);
+            actualDstPath = res.output_path || dstPath;
+            const raw = py.FS.readFile(actualDstPath);
             // salinan ketat agar buffer yang ditransfer mandiri dan tidak melepas memori Emscripten
             const copy = new Uint8Array(raw.byteLength);
             copy.set(raw);
@@ -374,7 +464,8 @@ ctx.onmessage = async ({ data }) => {
                 jobId: data.jobId,
                 fileId: file.fileId,
                 sourceName: file.name,
-                outputName: outputWebpName(file.name),
+                outputName: outputNameForFormat(file.name, formatId),
+                formatId,
                 inputBytes: res.input_bytes,
                 outputBytes: res.output_bytes,
                 width: res.width,
@@ -400,6 +491,9 @@ ctx.onmessage = async ({ data }) => {
       } finally {
         safeUnlink(py, srcPath);
         safeUnlink(py, dstPath);
+        if (actualDstPath && actualDstPath !== dstPath) {
+          safeUnlink(py, actualDstPath);
+        }
       }
     }
   } finally {

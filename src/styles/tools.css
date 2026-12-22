@@ -4357,6 +4357,22 @@
   background: var(--ink);
   color: var(--surface);
 }
+:is([data-win='chop'], [data-win='sift']) .chop-seg button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+[data-win='chop'] .chop-format-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-win='chop'] .chop-seg-format {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+[data-win='chop'] .chop-seg-format button {
+  min-width: 44px;
+  padding: 0 9px;
+}
 :is([data-win='chop'], [data-win='sift']) .chop-text {
   width: 100%;
   min-height: 54px;

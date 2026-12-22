@@ -5,11 +5,36 @@ export type ChopMode = 'visual' | 'lossless' | 'legacy';
 export type ChopEffort = 'fast' | 'balanced' | 'max';
 export type MetadataPolicy = 'preserve' | 'strip';
 export type IfNotSmallerPolicy = 'skip' | 'keep';
+export type ChopOutputFormat = 'webp' | 'jpeg' | 'png' | 'avif';
+export type ChopFormat = 'auto' | ChopOutputFormat;
+export type ChopCompatibility = 'universal' | 'web' | 'archive';
+export type ChopStrategy = 'exhaustive' | 'adaptive';
 
-export const CHOP_VERSION = 'Slice 1.0';
+export const CHOP_VERSION = 'Slice 2.0-beta.1';
 export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.bmp', '.webp'] as const;
 export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.bmp,.webp,image/jpeg,image/png,image/bmp,image/webp';
 export const WIDTH_PRESETS = [1280, 1920, 2560] as const;
+
+export const FORMAT_EXTENSIONS: Record<ChopOutputFormat, string> = {
+  webp: '.webp',
+  jpeg: '.jpg',
+  png: '.png',
+  avif: '.avif',
+};
+
+export const FORMAT_MIME: Record<ChopOutputFormat, string> = {
+  webp: 'image/webp',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  avif: 'image/avif',
+};
+
+export const FORMAT_LABELS: Record<ChopOutputFormat, string> = {
+  webp: 'WebP',
+  jpeg: 'JPG',
+  png: 'PNG',
+  avif: 'AVIF',
+};
 
 export const WIDTH_MIN = 1;
 export const WIDTH_MAX = 16383;
@@ -19,6 +44,9 @@ export const OPACITY_MIN = 0;
 export const OPACITY_MAX = 1;
 
 export interface ChopOptions {
+  format: ChopFormat;
+  compatibility: ChopCompatibility;
+  strategy: ChopStrategy;
   mode: ChopMode;
   effort: ChopEffort;
   metadata: MetadataPolicy;
@@ -33,6 +61,9 @@ export interface ChopOptions {
 }
 
 export const DEFAULTS: ChopOptions = {
+  format: 'webp',
+  compatibility: 'universal',
+  strategy: 'exhaustive',
   mode: 'visual',
   effort: 'balanced',
   metadata: 'preserve',
@@ -51,7 +82,10 @@ export type ChopOptionError =
   | 'qualityInvalid'
   | 'opacityInvalid'
   | 'watermarkTextEmpty'
-  | 'watermarkPngMissing';
+  | 'watermarkPngMissing'
+  | 'legacyFormatInvalid'
+  | 'losslessFormatInvalid'
+  | 'strategyFormatInvalid';
 
 export const OPTION_ERROR_MESSAGES: Record<ChopOptionError, string> = {
   widthInvalid: `Max width must be between ${WIDTH_MIN} and ${WIDTH_MAX} px.`,
@@ -59,6 +93,9 @@ export const OPTION_ERROR_MESSAGES: Record<ChopOptionError, string> = {
   opacityInvalid: 'Opacity must be between 0% and 100%.',
   watermarkTextEmpty: 'Type watermark text or switch watermark off.',
   watermarkPngMissing: 'Pick a transparent PNG or switch watermark off.',
+  legacyFormatInvalid: 'Manual mode supports WebP only.',
+  losslessFormatInvalid: 'Lossless mode supports WebP, PNG, or Auto.',
+  strategyFormatInvalid: 'Adaptive strategy works with Auto format only.',
 };
 
 export const OPTION_ERROR_MESSAGES_ID: Record<ChopOptionError, string> = {
@@ -67,6 +104,9 @@ export const OPTION_ERROR_MESSAGES_ID: Record<ChopOptionError, string> = {
   opacityInvalid: 'Opasitas harus antara 0% dan 100%.',
   watermarkTextEmpty: 'Isi teks tanda air atau matikan tanda air.',
   watermarkPngMissing: 'Pilih file PNG transparan atau matikan tanda air.',
+  legacyFormatInvalid: 'Mode Manual hanya mendukung WebP.',
+  losslessFormatInvalid: 'Mode Lossless hanya mendukung WebP, PNG, atau Auto.',
+  strategyFormatInvalid: 'Strategi adaptif hanya untuk format Auto.',
 };
 
 export const chopErrorMessages = (lang: 'en' | 'id'): Record<ChopOptionError, string> =>
@@ -121,10 +161,29 @@ function baseNameOf(raw: string): string {
   return parts[parts.length - 1] ?? '';
 }
 
+function stemOf(inputName: string): string {
+  const base = baseNameOf(inputName);
+  if (!base) return 'image';
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return stem || 'image';
+}
+
 export function isSupportedImage(filename: string): boolean {
   const base = baseNameOf(filename).toLowerCase();
   return ACCEPTED_EXTENSIONS.some((ext) => base.length > ext.length && base.endsWith(ext));
 }
+
+export const formatExtension = (format: ChopOutputFormat): string => FORMAT_EXTENSIONS[format];
+export const formatMime = (format: ChopOutputFormat): string => FORMAT_MIME[format];
+export const formatLabel = (format: ChopOutputFormat): string => FORMAT_LABELS[format];
+
+export const parseOutputFormat = (raw: string, fallback: ChopOutputFormat = 'webp'): ChopOutputFormat => {
+  const norm = raw.toLowerCase();
+  if (norm === 'webp' || norm === 'jpeg' || norm === 'png' || norm === 'avif') return norm;
+  if (norm === 'jpg') return 'jpeg';
+  return fallback;
+};
 
 export const clampWidth = (n: number): number =>
   Number.isFinite(n) ? Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.trunc(n))) : DEFAULTS.maxWidth;
@@ -136,6 +195,9 @@ export const clampOpacity = (n: number): number =>
   Number.isFinite(n) ? Math.round(Math.min(OPACITY_MAX, Math.max(OPACITY_MIN, n)) * 100) / 100 : DEFAULTS.opacity;
 
 export function validateChopOptions(opts: ChopOptions): ChopOptionError | null {
+  if (opts.mode === 'legacy' && opts.format !== 'webp') return 'legacyFormatInvalid';
+  if (opts.mode === 'lossless' && (opts.format === 'jpeg' || opts.format === 'avif')) return 'losslessFormatInvalid';
+  if (opts.strategy === 'adaptive' && opts.format !== 'auto') return 'strategyFormatInvalid';
   if (!Number.isInteger(opts.maxWidth) || opts.maxWidth < WIDTH_MIN || opts.maxWidth > WIDTH_MAX) return 'widthInvalid';
   if (!Number.isInteger(opts.quality) || opts.quality < QUALITY_MIN || opts.quality > QUALITY_MAX) return 'qualityInvalid';
   if (!Number.isFinite(opts.opacity) || opts.opacity < OPACITY_MIN || opts.opacity > OPACITY_MAX) return 'opacityInvalid';
@@ -144,20 +206,42 @@ export function validateChopOptions(opts: ChopOptions): ChopOptionError | null {
   return null;
 }
 
-export function outputWebpName(inputName: string): string {
-  const base = baseNameOf(inputName);
-  if (!base) return 'image.webp';
-  const dot = base.lastIndexOf('.');
-  const stem = dot > 0 ? base.slice(0, dot) : base;
-  return `${stem || 'image'}.webp`;
+export function outputNameForFormat(inputName: string, format: ChopOutputFormat): string {
+  return `${stemOf(inputName)}${FORMAT_EXTENSIONS[format]}`;
 }
 
-export function planChopBatch(files: readonly PlanInput[], existing: ExistingPolicy = 'replace'): ChopPlan {
+export function outputWebpName(inputName: string): string {
+  return outputNameForFormat(inputName, 'webp');
+}
+
+export function outputDisplayName(inputName: string, format: ChopFormat): string {
+  return format === 'auto' ? `${stemOf(inputName)}.*` : outputNameForFormat(inputName, format);
+}
+
+export function candidateFormatsFor(
+  format: ChopFormat,
+  compatibility: ChopCompatibility = 'universal',
+): readonly ChopOutputFormat[] {
+  if (format !== 'auto') return [format];
+  return compatibility === 'universal' ? ['jpeg', 'png', 'webp'] : ['jpeg', 'png', 'webp', 'avif'];
+}
+
+export function planChopBatch(
+  files: readonly PlanInput[],
+  existing: ExistingPolicy = 'replace',
+  format: ChopFormat = 'webp',
+  compatibility: ChopCompatibility = 'universal',
+): ChopPlan {
   const counts = new Map<string, number>();
-  const outputs = files.map((f) => outputWebpName(f.name));
-  for (const out of outputs) {
-    const key = out.toLowerCase();
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+  const formats = candidateFormatsFor(format, compatibility);
+  const outputs = files.map((f) => outputDisplayName(f.name, format));
+  const candidateSets = files.map((f) => formats.map((fmt) => outputNameForFormat(f.name, fmt)));
+
+  for (const names of candidateSets) {
+    for (const out of names) {
+      const key = out.toLowerCase();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
   }
 
   let planned = 0;
@@ -166,14 +250,15 @@ export function planChopBatch(files: readonly PlanInput[], existing: ExistingPol
 
   const items: PlannedFile[] = files.map((file, i) => {
     const outputName = outputs[i];
-    if ((counts.get(outputName.toLowerCase()) ?? 0) > 1) {
+    const colliding = candidateSets[i].find((name) => (counts.get(name.toLowerCase()) ?? 0) > 1);
+    if (colliding) {
       conflicts += 1;
       return {
         fileId: file.fileId,
         sourceName: file.name,
         outputName,
         status: 'conflict',
-        reason: `Name collision on ${outputName}`,
+        reason: `Name collision on ${colliding}`,
       };
     }
     if (file.hasOutput) {

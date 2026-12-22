@@ -1,6 +1,6 @@
 """Quality gates over raw samples and color-managed composites.
 
-Implements the exact Slice 1.0 quality contract (global SSIM, PSNR, and 64x64 local
+Implements the exact Slice 2.0-beta.1 quality contract (global SSIM, PSNR, and 64x64 local
 tile SSIM) using pure NumPy so Pyodide does not need to download scikit-image/SciPy.
 """
 
@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
 from PIL import Image
+from .codecs.base import DecodedCandidate
 from .encoder import ReferenceImage, decode, srgb
 
 
@@ -103,12 +104,22 @@ def _psnr(u: np.ndarray, v: np.ndarray) -> float:
     return float(10.0 * np.log10((255.0 * 255.0) / err))
 
 
+DEFAULT_THRESHOLDS = QualityThresholds()
+
+
 def evaluate(
     ref: ReferenceImage,
-    candidate: Path | Image.Image,
+    candidate: Path | Image.Image | DecodedCandidate,
     mode: str,
-    thresholds: QualityThresholds = QualityThresholds(),
+    thresholds: QualityThresholds = DEFAULT_THRESHOLDS,
+    expected_format: str | None = None,
 ) -> QualityResult:
+    if isinstance(candidate, DecodedCandidate):
+        if candidate.frames != 1 or (
+            expected_format and candidate.format_id != expected_format
+        ):
+            return QualityResult(False, False, False, False, False, "format_mismatch")
+        candidate = candidate.raster
     a = ref.raster
     b = decode(candidate) if isinstance(candidate, Path) else candidate
     dims = a.size == b.size

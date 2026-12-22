@@ -9,7 +9,10 @@ import {
   DEFAULTS,
   formatBytes,
   isSupportedImage,
+  outputDisplayName,
+  outputNameForFormat,
   outputWebpName,
+  parseOutputFormat,
   planChopBatch,
   savingsPercent,
   summarizeResults,
@@ -56,12 +59,22 @@ describe('clamping and option validation', () => {
   });
 
   test('validates defaults and reports specific option errors', () => {
-    expect(CHOP_VERSION).toBe('Slice 1.0');
+    expect(CHOP_VERSION).toBe('Slice 2.0-beta.1');
+    expect(DEFAULTS.format).toBe('webp');
+    expect(DEFAULTS.compatibility).toBe('universal');
+    expect(DEFAULTS.strategy).toBe('exhaustive');
     expect(DEFAULTS.mode).toBe('visual');
     expect(DEFAULTS.effort).toBe('balanced');
     expect(DEFAULTS.metadata).toBe('preserve');
     expect(DEFAULTS.ifNotSmaller).toBe('skip');
     expect(validateChopOptions(DEFAULTS)).toBeNull();
+    expect(validateChopOptions({ ...DEFAULTS, format: 'auto', strategy: 'adaptive' })).toBeNull();
+    expect(validateChopOptions({ ...DEFAULTS, mode: 'legacy', format: 'jpeg' })).toBe('legacyFormatInvalid');
+    expect(validateChopOptions({ ...DEFAULTS, mode: 'legacy', format: 'auto' })).toBe('legacyFormatInvalid');
+    expect(validateChopOptions({ ...DEFAULTS, mode: 'lossless', format: 'jpeg' })).toBe('losslessFormatInvalid');
+    expect(validateChopOptions({ ...DEFAULTS, mode: 'lossless', format: 'avif' })).toBe('losslessFormatInvalid');
+    expect(validateChopOptions({ ...DEFAULTS, mode: 'lossless', format: 'png' })).toBeNull();
+    expect(validateChopOptions({ ...DEFAULTS, format: 'webp', strategy: 'adaptive' })).toBe('strategyFormatInvalid');
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 0 })).toBe('widthInvalid');
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 1920.5 })).toBe('widthInvalid');
     expect(validateChopOptions({ ...DEFAULTS, quality: 0 })).toBe('qualityInvalid');
@@ -91,6 +104,19 @@ describe('planChopBatch', () => {
     }
   });
 
+  test('detects collisions across candidate extensions in auto mode', () => {
+    const files = [
+      { fileId: '1', name: 'hero.png', hasOutput: false },
+      { fileId: '2', name: 'HERO.jpg', hasOutput: false },
+      { fileId: '3', name: 'other.png', hasOutput: false },
+    ];
+    const plan = planChopBatch(files, 'replace', 'auto', 'universal');
+    expect(plan.conflicts).toBe(2);
+    expect(plan.planned).toBe(1);
+    expect(plan.items[0].outputName).toBe('hero.*');
+    expect(plan.items[2].outputName).toBe('other.*');
+  });
+
   test('applies replace, skip, and error policies to files that already have output', () => {
     const files = [
       { fileId: '1', name: 'done.png', hasOutput: true },
@@ -110,12 +136,19 @@ describe('planChopBatch', () => {
 });
 
 describe('naming, sizing, and batch summary', () => {
-  test('converts filenames to .webp and strips directory prefixes', () => {
+  test('converts filenames to target format extensions and strips directory prefixes', () => {
     expect(outputWebpName('photo.JPG')).toBe('photo.webp');
     expect(outputWebpName('dir/nested/hero.final.png')).toBe('hero.final.webp');
     expect(outputWebpName('C:\\images\\scan.bmp')).toBe('scan.webp');
     expect(outputWebpName('noext')).toBe('noext.webp');
     expect(outputWebpName('')).toBe('image.webp');
+    expect(outputNameForFormat('photo.png', 'jpeg')).toBe('photo.jpg');
+    expect(outputNameForFormat('photo.jpg', 'png')).toBe('photo.png');
+    expect(outputNameForFormat('photo.png', 'avif')).toBe('photo.avif');
+    expect(outputDisplayName('photo.png', 'auto')).toBe('photo.*');
+    expect(parseOutputFormat('jpg')).toBe('jpeg');
+    expect(parseOutputFormat('AVIF')).toBe('avif');
+    expect(parseOutputFormat('unknown', 'png')).toBe('png');
   });
 
   test('formats byte counts using decimal SI units', () => {

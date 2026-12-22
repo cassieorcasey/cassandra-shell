@@ -9,10 +9,12 @@ import {
   clampWidth,
   DEFAULTS,
   formatBytes,
+  formatLabel,
+  formatMime,
   isSupportedImage,
   OPACITY_MAX,
   OPACITY_MIN,
-  outputWebpName,
+  outputDisplayName,
   planChopBatch,
   QUALITY_MAX,
   QUALITY_MIN,
@@ -22,17 +24,28 @@ import {
   WIDTH_MAX,
   WIDTH_MIN,
   WIDTH_PRESETS,
+  type ChopCompatibility,
   type ChopEffort,
+  type ChopFormat,
   type ChopMode,
   type ChopOptions,
+  type ChopOutputFormat,
   type ChopPlan,
+  type ChopStrategy,
   type ExistingPolicy,
   type IfNotSmallerPolicy,
   type MetadataPolicy,
   type PlanStatus,
   type WatermarkMode,
 } from './chop';
-import { chopEngineStatus, ensureChopEngine, processChopBatch, retryChopEngine, subscribeChopEngine } from './chopEngine';
+import {
+  chopAvailableFormats,
+  chopEngineStatus,
+  ensureChopEngine,
+  processChopBatch,
+  retryChopEngine,
+  subscribeChopEngine,
+} from './chopEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
 interface QueueItem {
@@ -40,6 +53,7 @@ interface QueueItem {
   file: File;
   status: 'queued' | 'processing' | 'done' | 'skipped' | 'error';
   outputName: string;
+  formatId?: ChopOutputFormat;
   inputBytes: number;
   outputBytes?: number;
   width?: number;
@@ -64,6 +78,14 @@ const COPY = {
       { id: 'fast' as ChopEffort, label: 'Fast' },
       { id: 'balanced' as ChopEffort, label: 'Balanced' },
       { id: 'max' as ChopEffort, label: 'Max' },
+    ],
+    compatibilities: [
+      { id: 'universal' as ChopCompatibility, label: 'Universal' },
+      { id: 'web' as ChopCompatibility, label: 'Web' },
+    ],
+    strategies: [
+      { id: 'exhaustive' as ChopStrategy, label: 'Full' },
+      { id: 'adaptive' as ChopStrategy, label: 'Adaptive' },
     ],
     metadataPolicies: [
       { id: 'preserve' as MetadataPolicy, label: 'Preserve' },
@@ -93,7 +115,11 @@ const COPY = {
     clear: (n: number) => `Clear (${n})`,
     clearAria: 'Clear image queue',
     skippedFiles: (n: number) => `${n} unsupported ${n === 1 ? 'file' : 'files'} skipped.`,
-    settingsAria: 'WebP conversion settings',
+    settingsAria: 'Image conversion settings',
+    format: 'Format',
+    auto: 'Auto',
+    compatibility: 'Profile',
+    strategy: 'Search',
     mode: 'Mode',
     effort: 'Effort',
     metadata: 'Metadata',
@@ -121,7 +147,7 @@ const COPY = {
     dryRunAria: 'Preview batch plan without converting',
     processing: (done: number, total: number) => `Converting ${done}/${total}…`,
     checkingPlan: 'Checking…',
-    convertIdle: 'Convert to WebP',
+    convertIdle: (fmt: ChopFormat) => (fmt === 'auto' ? 'Optimize images' : `Convert to ${formatLabel(fmt)}`),
     convertOne: 'Convert 1 image',
     convertMany: (n: number) => `Convert ${n} images`,
     progressAria: 'Image conversion progress',
@@ -152,7 +178,7 @@ const COPY = {
     queued: 'Queued',
     save: 'Save',
     saveAria: (name: string) => `Download ${name}`,
-    saveTitle: 'Download WebP',
+    saveTitle: 'Download image',
     removeAria: (name: string) => `Remove ${name}`,
     removeTitle: 'Remove',
   },
@@ -166,6 +192,14 @@ const COPY = {
       { id: 'fast' as ChopEffort, label: 'Cepat' },
       { id: 'balanced' as ChopEffort, label: 'Seimbang' },
       { id: 'max' as ChopEffort, label: 'Maks' },
+    ],
+    compatibilities: [
+      { id: 'universal' as ChopCompatibility, label: 'Universal' },
+      { id: 'web' as ChopCompatibility, label: 'Web' },
+    ],
+    strategies: [
+      { id: 'exhaustive' as ChopStrategy, label: 'Penuh' },
+      { id: 'adaptive' as ChopStrategy, label: 'Adaptif' },
     ],
     metadataPolicies: [
       { id: 'preserve' as MetadataPolicy, label: 'Simpan' },
@@ -195,7 +229,11 @@ const COPY = {
     clear: (n: number) => `Hapus (${n})`,
     clearAria: 'Kosongkan antrean gambar',
     skippedFiles: (n: number) => `${n} file tidak didukung.`,
-    settingsAria: 'Pengaturan konversi WebP',
+    settingsAria: 'Pengaturan konversi gambar',
+    format: 'Format',
+    auto: 'Auto',
+    compatibility: 'Profil',
+    strategy: 'Pencarian',
     mode: 'Mode',
     effort: 'Upaya',
     metadata: 'Metadata',
@@ -223,7 +261,7 @@ const COPY = {
     dryRunAria: 'Pratinjau rencana tanpa menjalankan konversi',
     processing: (done: number, total: number) => `Mengubah ${done}/${total}…`,
     checkingPlan: 'Memeriksa…',
-    convertIdle: 'Ubah ke WebP',
+    convertIdle: (fmt: ChopFormat) => (fmt === 'auto' ? 'Optimalkan gambar' : `Ubah ke ${formatLabel(fmt)}`),
     convertOne: 'Ubah 1 gambar',
     convertMany: (n: number) => `Ubah ${n} gambar`,
     progressAria: 'Progres konversi gambar',
@@ -254,7 +292,7 @@ const COPY = {
     queued: 'Antre',
     save: 'Simpan',
     saveAria: (name: string) => `Unduh ${name}`,
-    saveTitle: 'Unduh WebP',
+    saveTitle: 'Unduh gambar',
     removeAria: (name: string) => `Hapus ${name}`,
     removeTitle: 'Hapus',
   },
@@ -271,8 +309,11 @@ function triggerDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const nowMs = () => performance.now();
+
 export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const status = useSyncExternalStore(subscribeChopEngine, chopEngineStatus);
+  const availableFormats = useSyncExternalStore(subscribeChopEngine, chopAvailableFormats);
   useReportWorkerStatus('chop', status, retryChopEngine);
   const copy = COPY[lang];
   const errMessages = chopErrorMessages(lang);
@@ -297,6 +338,15 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const runIdRef = useRef(0);
   const mountedRef = useRef(true);
   const urlsRef = useRef<Set<string>>(new Set());
+
+  const avifAvailable = availableFormats.includes('avif');
+  const formatOptions: { id: ChopFormat; label: string }[] = [
+    { id: 'auto', label: copy.auto },
+    { id: 'webp', label: 'WebP' },
+    { id: 'jpeg', label: 'JPG' },
+    { id: 'png', label: 'PNG' },
+    ...(avifAvailable ? [{ id: 'avif' as ChopFormat, label: 'AVIF' }] : []),
+  ];
 
   const revokeUrl = (url?: string) => {
     if (!url) return;
@@ -324,6 +374,16 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     setItems((prev) => prev.map((it) => (it.planStatus ? { ...it, planStatus: undefined, planReason: undefined } : it)));
   };
 
+  const syncPendingOutputNames = (format: ChopFormat) => {
+    setItems((prev) =>
+      prev.map((it) =>
+        it.bytes
+          ? { ...it, planStatus: undefined, planReason: undefined }
+          : { ...it, outputName: outputDisplayName(it.file.name, format), planStatus: undefined, planReason: undefined },
+      ),
+    );
+  };
+
   const addFiles = (fileList: FileList | File[]) => {
     if (running) return;
     const incoming = Array.from(fileList);
@@ -339,7 +399,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         id: `f-${++seqRef.current}`,
         file,
         status: 'queued',
-        outputName: outputWebpName(file.name),
+        outputName: outputDisplayName(file.name, opts.format),
         inputBytes: file.size,
       });
     }
@@ -373,6 +433,46 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         .map((it) => ({ ...it, planStatus: undefined, planReason: undefined }));
     });
     setElapsedMs(null);
+  };
+
+  const setFormat = (format: ChopFormat) => {
+    setDryPlan(null);
+    syncPendingOutputNames(format);
+    setOpts((o) => {
+      const nextMode = format !== 'webp' && o.mode === 'legacy' ? 'visual' : o.mode;
+      const resolvedMode =
+        (format === 'jpeg' || format === 'avif') && nextMode === 'lossless' ? 'visual' : nextMode;
+      return {
+        ...o,
+        format,
+        mode: resolvedMode,
+        strategy: format === 'auto' ? o.strategy : 'exhaustive',
+      };
+    });
+  };
+
+  const setMode = (mode: ChopMode) => {
+    setDryPlan(null);
+    setOpts((o) => {
+      let nextFormat = o.format;
+      if (mode === 'legacy') {
+        nextFormat = 'webp';
+      } else if (mode === 'lossless' && (o.format === 'jpeg' || o.format === 'avif')) {
+        nextFormat = 'webp';
+      }
+      if (nextFormat !== o.format) syncPendingOutputNames(nextFormat);
+      return {
+        ...o,
+        mode,
+        format: nextFormat,
+        strategy: nextFormat === 'auto' ? o.strategy : 'exhaustive',
+      };
+    });
+  };
+
+  const setCompatibility = (compatibility: ChopCompatibility) => {
+    clearPlanOverlay();
+    setOpts((o) => ({ ...o, compatibility }));
   };
 
   const setWidth = (raw: number) => {
@@ -417,7 +517,9 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     if (wmInputRef.current) wmInputRef.current.value = '';
   };
 
-  const optionError = validateChopOptions(opts);
+  const effectiveCompatibility: ChopCompatibility = avifAvailable ? opts.compatibility : 'universal';
+  const effectiveOpts: ChopOptions = { ...opts, compatibility: effectiveCompatibility };
+  const optionError = validateChopOptions(effectiveOpts);
   const canPlan = !running && items.length > 0 && !optionError;
   const canRun = canPlan && status === 'ready';
 
@@ -425,14 +527,18 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     if (!canPlan) return;
     const plan = planChopBatch(
       items.map((it) => ({ fileId: it.id, name: it.file.name, hasOutput: !!it.bytes })),
-      opts.existingPolicy,
+      effectiveOpts.existingPolicy,
+      effectiveOpts.format,
+      effectiveOpts.compatibility,
     );
     const byId = new Map(plan.items.map((p) => [p.fileId, p] as const));
     setDryPlan(plan);
     setItems((prev) =>
       prev.map((it) => {
         const entry = byId.get(it.id);
-        return entry ? { ...it, planStatus: entry.status, planReason: entry.reason } : it;
+        return entry
+          ? { ...it, outputName: it.bytes ? it.outputName : entry.outputName, planStatus: entry.status, planReason: entry.reason }
+          : it;
       }),
     );
   };
@@ -443,7 +549,9 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     const snapshot = items;
     const plan = planChopBatch(
       snapshot.map((it) => ({ fileId: it.id, name: it.file.name, hasOutput: !!it.bytes })),
-      opts.existingPolicy,
+      effectiveOpts.existingPolicy,
+      effectiveOpts.format,
+      effectiveOpts.compatibility,
     );
     const planById = new Map(plan.items.map((p) => [p.fileId, p] as const));
 
@@ -472,6 +580,8 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         return {
           ...it,
           status: 'processing',
+          outputName: entry.outputName,
+          formatId: undefined,
           outputBytes: undefined,
           width: undefined,
           height: undefined,
@@ -486,7 +596,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       }),
     );
 
-    const startedAt = performance.now();
+    const startedAt = nowMs();
     const workerFiles: { fileId: string; name: string; bytes: ArrayBuffer }[] = [];
     const readFailures = new Map<string, string>();
 
@@ -516,16 +626,19 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       const completed = await processChopBatch(
         workerFiles,
         {
-          mode: opts.mode,
-          effort: opts.effort,
-          metadata: opts.metadata,
-          ifNotSmaller: opts.ifNotSmaller,
-          maxWidth: opts.maxWidth,
-          quality: opts.quality,
-          watermarkMode: opts.watermarkMode,
-          watermarkText: opts.watermarkText,
-          watermarkPngBytes: opts.watermarkMode === 'png' ? wmPngBytes : null,
-          opacity: opts.opacity,
+          format: effectiveOpts.format,
+          compatibility: effectiveOpts.compatibility,
+          strategy: effectiveOpts.strategy,
+          mode: effectiveOpts.mode,
+          effort: effectiveOpts.effort,
+          metadata: effectiveOpts.metadata,
+          ifNotSmaller: effectiveOpts.ifNotSmaller,
+          maxWidth: effectiveOpts.maxWidth,
+          quality: effectiveOpts.quality,
+          watermarkMode: effectiveOpts.watermarkMode,
+          watermarkText: effectiveOpts.watermarkText,
+          watermarkPngBytes: effectiveOpts.watermarkMode === 'png' ? wmPngBytes : null,
+          opacity: effectiveOpts.opacity,
         },
         (ev) => {
           if (!mountedRef.current || myRun !== runIdRef.current) return;
@@ -533,7 +646,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           if (ev.kind === 'done') {
             const bytesCopy = new Uint8Array(ev.bytes.byteLength);
             bytesCopy.set(ev.bytes);
-            const url = URL.createObjectURL(new Blob([bytesCopy], { type: 'image/webp' }));
+            const url = URL.createObjectURL(new Blob([bytesCopy], { type: formatMime(ev.formatId) }));
             urlsRef.current.add(url);
             setItems((prev) =>
               prev.map((it) =>
@@ -542,6 +655,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                       ...it,
                       status: 'done',
                       outputName: ev.outputName,
+                      formatId: ev.formatId,
                       inputBytes: ev.inputBytes,
                       outputBytes: ev.outputBytes,
                       width: ev.width,
@@ -592,7 +706,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     }
 
     if (!mountedRef.current || myRun !== runIdRef.current) return;
-    setElapsedMs(Math.round(performance.now() - startedAt));
+    setElapsedMs(Math.round(nowMs() - startedAt));
     setRunning(false);
   };
 
@@ -600,7 +714,8 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     if (!item.bytes) return;
     const bytesCopy = new Uint8Array(item.bytes.byteLength);
     bytesCopy.set(item.bytes);
-    triggerDownload(new Blob([bytesCopy], { type: 'image/webp' }), item.outputName);
+    const mime = formatMime(item.formatId ?? 'webp');
+    triggerDownload(new Blob([bytesCopy], { type: mime }), item.outputName);
   };
 
   const readyOutputs = items.filter((it) => (it.status === 'done' || it.status === 'skipped') && it.bytes);
@@ -623,7 +738,8 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     const archive = buildStoredZip(readyOutputs.map((it) => ({ name: it.outputName, data: it.bytes! })));
     const bytesCopy = new Uint8Array(archive.byteLength);
     bytesCopy.set(archive);
-    triggerDownload(new Blob([bytesCopy], { type: 'application/zip' }), 'chop-webp.zip');
+    const zipName = effectiveOpts.format === 'webp' ? 'chop-webp.zip' : 'chop-output.zip';
+    triggerDownload(new Blob([bytesCopy], { type: 'application/zip' }), zipName);
   };
 
   const qualityFill = `${((opts.quality - QUALITY_MIN) / (QUALITY_MAX - QUALITY_MIN)) * 100}%`;
@@ -635,7 +751,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       ? copy.processing(Math.min(doneCount + 1, plannedTotal), plannedTotal)
       : copy.checkingPlan
     : items.length === 0
-      ? copy.convertIdle
+      ? copy.convertIdle(effectiveOpts.format)
       : items.length === 1
         ? copy.convertOne
         : copy.convertMany(items.length);
@@ -704,6 +820,31 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
 
         <section className="chop-panel" aria-label={copy.settingsAria}>
           <div className="chop-field">
+            <div className="chop-row chop-format-row">
+              <span className="chop-label" id={`${uid}-format-label`}>
+                {copy.format}
+              </span>
+              <div className="chop-seg chop-seg-format" role="group" aria-labelledby={`${uid}-format-label`}>
+                {formatOptions.map((fmt) => {
+                  const lockedByLegacy = opts.mode === 'legacy' && fmt.id !== 'webp';
+                  const lockedByLossless = opts.mode === 'lossless' && (fmt.id === 'jpeg' || fmt.id === 'avif');
+                  return (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      disabled={running || lockedByLegacy || lockedByLossless}
+                      aria-pressed={opts.format === fmt.id}
+                      onClick={() => setFormat(fmt.id)}
+                    >
+                      {fmt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="chop-field">
             <div className="chop-row">
               <span className="chop-label" id={`${uid}-mode-label`}>
                 {copy.mode}
@@ -715,7 +856,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                     type="button"
                     disabled={running}
                     aria-pressed={opts.mode === m.id}
-                    onClick={() => setOpts((o) => ({ ...o, mode: m.id }))}
+                    onClick={() => setMode(m.id)}
                   >
                     {m.label}
                   </button>
@@ -906,6 +1047,46 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             <div className="chop-advanced-body">
               {opts.mode !== 'legacy' && (
                 <>
+                  {opts.format === 'auto' && avifAvailable && (
+                    <div className="chop-row">
+                      <span className="chop-label" id={`${uid}-compat-label`}>
+                        {copy.compatibility}
+                      </span>
+                      <div className="chop-seg" role="group" aria-labelledby={`${uid}-compat-label`}>
+                        {copy.compatibilities.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            disabled={running}
+                            aria-pressed={effectiveCompatibility === c.id}
+                            onClick={() => setCompatibility(c.id)}
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {opts.format === 'auto' && (
+                    <div className="chop-row">
+                      <span className="chop-label" id={`${uid}-strategy-label`}>
+                        {copy.strategy}
+                      </span>
+                      <div className="chop-seg" role="group" aria-labelledby={`${uid}-strategy-label`}>
+                        {copy.strategies.map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            disabled={running}
+                            aria-pressed={opts.strategy === st.id}
+                            onClick={() => setOpts((o) => ({ ...o, strategy: st.id }))}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="chop-row">
                     <span className="chop-label" id={`${uid}-metadata-label`}>
                       {copy.metadata}
@@ -1057,6 +1238,7 @@ export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                       <span className="chop-item-meta">
                         {item.status === 'skipped' ? copy.skippedPrefix : ''}
                         {item.width}×{item.height} · {formatBytes(item.inputBytes)} → {formatBytes(item.outputBytes)}
+                        {item.formatId ? ` · ${formatLabel(item.formatId).toUpperCase()}` : ''}
                         {item.selectedMode === 'lossless' ? ` · ${copy.losslessTag}` : ''}
                         {delta !== null && (
                           <em className={`chop-delta${delta >= 0 ? ' is-saved' : ''}`}>

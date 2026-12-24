@@ -396,7 +396,7 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
         heading: 'Zero-Latency Inbox',
         paragraphs: [
           'Most thinking tools slow down capture by asking for folders, tags, and templates upfront. IdeaVault keeps an instant localStorage inbox so ideas are saved immediately, without waiting for Python to initialize.',
-          'When you convert drafts into structured Markdown notes, the vault is written before the inbox is cleared—ensuring a partial failure can never drop an idea.',
+          'When you convert drafts into structured Markdown notes, the vault is written before the inbox is cleared, ensuring a partial failure can never drop an idea.',
         ],
       },
     ],

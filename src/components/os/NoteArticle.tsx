@@ -70,7 +70,7 @@ export function NoteArticle({ note, lang = 'en', reduced, onBack }: Props) {
               preset={preset?.id}
               showArrow={false}
             >
-              {copy.openInLab} <span aria-hidden>↗</span>
+              {copy.openInLab}
             </ProjectsLink>
           </aside>
         )}

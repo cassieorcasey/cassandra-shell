@@ -16,7 +16,7 @@ const LABELS: Record<HomeLang, Record<WorkerState, string> & { retry: string; re
     ready: 'Ready',
     error: 'Error',
     retry: 'Retry',
-    retryTitle: 'Failed to load — click to retry',
+    retryTitle: 'Failed to load. Click to retry.',
   },
   id: {
     idle: 'Siaga',
@@ -24,7 +24,7 @@ const LABELS: Record<HomeLang, Record<WorkerState, string> & { retry: string; re
     ready: 'Siap',
     error: 'Gagal',
     retry: 'Coba lagi',
-    retryTitle: 'Gagal memuat — klik untuk coba lagi',
+    retryTitle: 'Gagal memuat. Klik untuk coba lagi.',
   },
 };
 

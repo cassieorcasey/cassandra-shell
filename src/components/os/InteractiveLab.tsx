@@ -78,51 +78,53 @@ export function InteractiveLab({ lang, activeTool, reduced, onSelectTool, onOpen
 
   return (
     <div className="stage-shell stage-pad" data-active-tool={activeTool}>
-      <div className="stage-invite-head">
-        <span className="stage-invite-eyebrow">{copy.stage.eyebrow}</span>
-        <p className="stage-invite-lead">{copy.stage.inviteLead}</p>
-      </div>
+      <div className="stage-top-bar">
+        <div className="stage-invite-head">
+          <span className="stage-invite-eyebrow">{copy.stage.eyebrow}</span>
+          <p className="stage-invite-lead">{copy.stage.inviteLead}</p>
+        </div>
 
-      <div className="showcase-tabs-wrap">
-        <div
-          className="showcase-tabs"
-          role="tablist"
-          aria-label={copy.stage.tablistLabel}
-          onKeyDown={handleTabKeyDown}
-        >
-          {STAGE_ORDER.map((id) => {
-            const item = copy.stage.tools[id];
-            const selected = id === activeTool;
-            return (
-              <button
-                key={id}
-                ref={(el) => {
-                  tabRefs.current[id] = el;
-                }}
-                id={`tab-${id}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={`panel-${id}`}
-                tabIndex={selected ? 0 : -1}
-                className="showcase-tab"
-                onClick={() => onSelectTool(id)}
-              >
-                {selected && (
-                  <motion.span
-                    layoutId="showcase-tab-pill"
-                    className="showcase-tab-pill"
-                    aria-hidden
-                    transition={{ duration: 0.22, ease: EASE_ARR }}
-                  />
-                )}
-                <span className="showcase-tab-content">
-                  <ProjectTile id={id} size={18} />
-                  <span>{item.label}</span>
-                </span>
-              </button>
-            );
-          })}
+        <div className="showcase-tabs-wrap">
+          <div
+            className="showcase-tabs"
+            role="tablist"
+            aria-label={copy.stage.tablistLabel}
+            onKeyDown={handleTabKeyDown}
+          >
+            {STAGE_ORDER.map((id) => {
+              const item = copy.stage.tools[id];
+              const selected = id === activeTool;
+              return (
+                <button
+                  key={id}
+                  ref={(el) => {
+                    tabRefs.current[id] = el;
+                  }}
+                  id={`tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={`panel-${id}`}
+                  tabIndex={selected ? 0 : -1}
+                  className="showcase-tab"
+                  onClick={() => onSelectTool(id)}
+                >
+                  {selected && (
+                    <motion.span
+                      layoutId="showcase-tab-pill"
+                      className="showcase-tab-pill"
+                      aria-hidden
+                      transition={{ duration: 0.22, ease: EASE_ARR }}
+                    />
+                  )}
+                  <span className="showcase-tab-content">
+                    <ProjectTile id={id} size={20} />
+                    <span>{item.label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -266,7 +268,7 @@ export function InteractiveLab({ lang, activeTool, reduced, onSelectTool, onOpen
             preset={activePresetId}
             showArrow={false}
           >
-            {copy.stage.openInLab} <span aria-hidden>↗</span>
+            {copy.stage.openInLab}
           </ProjectsLink>
         </footer>
       </div>

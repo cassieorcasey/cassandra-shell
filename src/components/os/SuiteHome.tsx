@@ -7,6 +7,7 @@ import {
   type ProjectItem,
 } from '../../config/catalog';
 import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
+import { ProjectTile } from '../../tools/ProjectTile';
 import { BackgroundCanvas } from './BackgroundCanvas';
 import { DossierDrawer, type DossierState } from './DossierDrawer';
 import { HeroDossier } from './HeroDossier';
@@ -97,6 +98,7 @@ export function SuiteHome({
             reduced={reduced}
             onOpenAbout={onOpenAbout}
             onExploreTools={exploreTools}
+            onSelectDeskTool={selectFromDossier}
           />
         </div>
       </section>
@@ -148,8 +150,11 @@ export function SuiteHome({
                   aria-haspopup="dialog"
                   onClick={(event) => onOpenProjectDossier(project, event.currentTarget)}
                 >
-                  <span className="book-index-num" aria-hidden>
-                    {project.indexNum}
+                  <span className="book-index-lead">
+                    <span className="book-index-num" aria-hidden>
+                      {project.indexNum}
+                    </span>
+                    <ProjectTile id={project.id} size={32} />
                   </span>
                   <span className="book-index-copy">
                     <span className="book-index-title-row">
@@ -168,9 +173,6 @@ export function SuiteHome({
                   </span>
                   <span className="book-index-action">
                     <span>{copy.contents.dossierCta}</span>
-                    <span className="book-index-arrow" aria-hidden>
-                      →
-                    </span>
                   </span>
                 </button>
               </li>
@@ -181,27 +183,20 @@ export function SuiteHome({
 
       <div className="suite-wrap">
         <footer className="suite-colophon">
-          <p className="colophon-lead">{copy.footer.lead}</p>
-          <p className="colophon-note">{copy.footer.note}</p>
+          <div className="colophon-meta">
+            <p className="colophon-lead">{copy.footer.lead}</p>
+            <p className="colophon-note">{copy.footer.note}</p>
+          </div>
           <nav className="colophon-links" aria-label="Colophon links">
             <button type="button" className="colophon-link" onClick={onOpenPalette}>
               {copy.footer.quickJump} <kbd className="colophon-kbd">⌘K</kbd>
             </button>
-            <span className="colophon-sep" aria-hidden>
-              ·
-            </span>
             <button type="button" className="colophon-link" onClick={copyEmail}>
               {copied ? copy.footer.copiedEmail : copy.footer.copyEmail}
             </button>
-            <span className="colophon-sep" aria-hidden>
-              ·
-            </span>
             <a className="colophon-link" href={GITHUB_URL} target="_blank" rel="noopener">
               {copy.footer.github}
             </a>
-            <span className="colophon-sep" aria-hidden>
-              ·
-            </span>
             <ProjectsLink className="colophon-link" lang={lang} reduced={reduced} showArrow={false}>
               {copy.footer.openLab}
             </ProjectsLink>

@@ -36,6 +36,11 @@ interface PaletteCommand {
   run: () => void;
 }
 
+const GROUP_LABELS: Record<HomeLang, Record<PaletteCommand['group'], string>> = {
+  en: { Tools: 'Tools', Notes: 'Notes', Navigation: 'Navigation' },
+  id: { Tools: 'Alat', Notes: 'Catatan', Navigation: 'Navigasi' },
+};
+
 export function CommandPalette({
   open,
   mode,
@@ -290,7 +295,7 @@ export function CommandPalette({
                         <span className="cmd-item-sub">{cmd.subtitle}</span>
                       </span>
                       <span className="cmd-item-meta">
-                        <span className="cmd-item-group">{cmd.group}</span>
+                        <span className="cmd-item-group">{GROUP_LABELS[lang][cmd.group]}</span>
                         {cmd.shortcut && <kbd className="cmd-kbd">{cmd.shortcut}</kbd>}
                       </span>
                     </button>

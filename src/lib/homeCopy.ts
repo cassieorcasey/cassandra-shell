@@ -223,8 +223,8 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       moreAboutCta: 'Read more about me',
     },
     stage: {
-      eyebrow: 'Interactive Notebook',
-      inviteLead: 'Pick a chapter below. Drag any dashed number or flip the switches to watch the math respond live.',
+      eyebrow: 'Interactive workbook',
+      inviteLead: 'Pick a chapter. Drag any dashed number or toggle the controls to watch the math update.',
       tablistLabel: 'Choose a tool to test',
       viewTabs: {
         model: 'Model',
@@ -235,7 +235,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       openInLab: 'Open in Lab',
       copy: 'Copy',
       copied: 'Copied',
-      readFullNote: 'Read full note →',
+      readFullNote: 'Read full note',
       runtimeLabel: 'Runtime',
       architectureLabel: 'Architecture',
       tools: {
@@ -448,8 +448,8 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       moreAboutCta: 'Kenal lebih dekat',
     },
     stage: {
-      eyebrow: 'Buku Catatan Interaktif',
-      inviteLead: 'Pilih satu bab di bawah. Seret angka bergaris putus atau ubah tombolnya untuk melihat modelnya bereaksi.',
+      eyebrow: 'Buku catatan interaktif',
+      inviteLead: 'Pilih satu bab. Seret angka bergaris putus atau ubah kontrolnya untuk melihat hasilnya berubah.',
       tablistLabel: 'Pilih alat untuk dicoba',
       viewTabs: {
         model: 'Model',
@@ -460,7 +460,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       openInLab: 'Buka di Lab',
       copy: 'Salin',
       copied: 'Tersalin',
-      readFullNote: 'Baca catatan lengkap →',
+      readFullNote: 'Baca catatan lengkap',
       runtimeLabel: 'Runtime',
       architectureLabel: 'Arsitektur',
       tools: {

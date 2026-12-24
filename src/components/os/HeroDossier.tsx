@@ -1,4 +1,5 @@
-import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
+import { getHomeCopy, type HomeLang, type StageToolId } from '../../lib/homeCopy';
+import { ProjectTile } from '../../tools/ProjectTile';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
@@ -7,6 +8,7 @@ interface Props {
   reduced: boolean;
   onOpenAbout: (trigger: HTMLButtonElement | null) => void;
   onExploreTools: () => void;
+  onSelectDeskTool: (id: StageToolId) => void;
 }
 
 export function HeroDossier({
@@ -15,11 +17,12 @@ export function HeroDossier({
   reduced,
   onOpenAbout,
   onExploreTools,
+  onSelectDeskTool,
 }: Props) {
   const copy = getHomeCopy(lang);
 
   return (
-    <div className="hero-book-wrap hero-book-wrap--single">
+    <div className="hero-grid">
       <div className="suite-hero-copy">
         <p className="hero-byline">
           <span className="hero-byline-text">
@@ -41,10 +44,10 @@ export function HeroDossier({
 
         <div className="suite-actions">
           <button type="button" className="suite-btn suite-btn--primary" onClick={onExploreTools}>
-            {copy.hero.primaryCta} <span aria-hidden>↓</span>
+            {copy.hero.primaryCta}
           </button>
           <ProjectsLink className="suite-btn suite-btn--secondary" lang={lang} reduced={reduced} showArrow={false}>
-            {copy.hero.secondaryCta} <span aria-hidden>↗</span>
+            {copy.hero.secondaryCta}
           </ProjectsLink>
           <button
             type="button"
@@ -59,9 +62,33 @@ export function HeroDossier({
         </div>
       </div>
 
-      <svg className="hero-rule-svg" viewBox="0 0 960 2" preserveAspectRatio="none" aria-hidden focusable="false">
-        <line x1="0" y1="1" x2="960" y2="1" stroke="var(--paper-border-strong)" strokeWidth="1" />
-      </svg>
+      <aside className="hero-desk-card" aria-label={copy.hero.tinkeringLabel}>
+        <p className="hero-desk-label">{copy.hero.tinkeringLabel}</p>
+        <ul className="hero-desk-list">
+          {copy.hero.tinkeringItems.map((item) => {
+            const stageId: StageToolId =
+              item.projectId === 'vertex' || item.projectId === 'localkey' || item.projectId === 'ideavault'
+                ? item.projectId
+                : 'vertex';
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="hero-desk-item"
+                  onClick={() => onSelectDeskTool(stageId)}
+                >
+                  <ProjectTile id={item.projectId} size={38} />
+                  <span className="hero-desk-copy">
+                    <strong className="hero-desk-title">{item.title}</strong>
+                    <span className="hero-desk-note">{item.note}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="hero-desk-foot">{copy.about.craftRows[2]?.value}</p>
+      </aside>
     </div>
   );
 }

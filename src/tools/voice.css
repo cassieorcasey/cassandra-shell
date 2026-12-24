@@ -91,7 +91,7 @@
 }
 .iv-mic[aria-disabled='true'] {
   opacity: 0.6;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 /* panel dikte tonal: muncul di bawah composer, radius 16 seperti kartu IdeaVault */
@@ -234,7 +234,7 @@
 .iv-voice-cta:disabled,
 .iv-voice-text-btn:disabled {
   opacity: 0.6;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .iv-voice-command {

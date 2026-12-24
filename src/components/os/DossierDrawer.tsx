@@ -136,7 +136,6 @@ export function DossierDrawer({
                           showArrow={false}
                         >
                           <span>{preset.label}</span>
-                          <span aria-hidden>↗</span>
                         </ProjectsLink>
                       ))}
                     </div>
@@ -152,7 +151,7 @@ export function DossierDrawer({
                     preset={state.project.defaultPresetId}
                     showArrow={false}
                   >
-                    {copy.projectDossier.openInLab} <span aria-hidden>↗</span>
+                    {copy.projectDossier.openInLab}
                   </ProjectsLink>
                   {state.project.noteSlug && (
                     <button
@@ -174,7 +173,7 @@ export function DossierDrawer({
                       target="_blank"
                       rel="noopener"
                     >
-                      {copy.projectDossier.source} ↗
+                      {copy.projectDossier.source}
                     </a>
                   )}
                 </div>
@@ -249,7 +248,7 @@ export function DossierDrawer({
 
                 <div className="dossier-drawer-foot">
                   <ProjectsLink className="suite-btn suite-btn--primary suite-btn--sm" lang={lang} reduced={reduced} showArrow={false}>
-                    {copy.about.openLab} <span aria-hidden>↗</span>
+                    {copy.about.openLab}
                   </ProjectsLink>
                   <button
                     type="button"
@@ -264,7 +263,7 @@ export function DossierDrawer({
                     target="_blank"
                     rel="noopener"
                   >
-                    {copy.about.github} ↗
+                    {copy.about.github}
                   </a>
                 </div>
               </>

@@ -1,87 +1,91 @@
-/* ============ Token tema ============ */
+/* ============ Token tema — Ceramic Mist × Spatial Craft (DESIGN.md) ============ */
 :root {
-  --quartz: #9db0c7;
-  --lilac: #d6e4f2;
-  --rose: #e3edf7;
-  --periwinkle: #c9d3e0;
-  --mint: #d4fdeb;
+  --quartz: #93a3ba;
+  --lilac: #dde5f0;
+  --rose: #e6ecf4;
+  --periwinkle: #c3cfe0;
+  --mint: #d7f2e7;
 
   /* palet Mist (seragam dengan /tools/palette.ts) */
-  --mist-1: #eef4fa;
-  --mist-2: #d6e4f2;
-  --mist-3: #b9cde4;
+  --mist-1: #eef1f6;
+  --mist-2: #e3e8f0;
+  --mist-3: #d3dce9;
 
   /* glyph duotone (ProjectTile) */
-  --glyph-ink: #4f6386;
-  --glyph-accent: #8fa5c6;
+  --glyph-ink: #344663;
+  --glyph-accent: #859ab8;
 
-  /* fungsional (Light): slate gelap di atas cool slate-blue (#e8eef5 -> #f8fafc), kontras >= 4.5:1 */
-  --ink: #1e293b;
-  --ink-2: #2b3b4e;
-  --ink-3: #5b6d82;
-  --signal: #1f7a52; /* Mint Signal */
-  --surface: #fbfdff;
-  --surface-2: #eef4fa;
+  /* fungsional (Light): kontras >= 4.5:1 di atas kanvas porselen #f4f6f8 */
+  --ink: #1a2230;
+  --ink-2: #3a485e;
+  --ink-3: #58687f;
+  --signal: #1d7258; /* Signal Mineral */
+  --rose-clay: #8f4a43; /* Terracotta Clay: stempel Chop/Sift & risiko > 5% */
+  --rose-clay-soft: rgba(143, 74, 67, 0.12);
+  --rose-clay-border: rgba(143, 74, 67, 0.28);
+  --surface: #ffffff;
+  --surface-2: #e9edf2;
   --surface-raised: #ffffff;
-  --surface-raised-2: #eef4fa;
-  --glass-bg: rgba(251, 253, 255, 0.78);
-  --glass-border: rgba(79, 99, 134, 0.16);
-  --card-border: rgba(79, 99, 134, 0.16);
-  --surface-card: rgba(255, 255, 255, 0.88);
-  --shadow-mauve: 0 12px 28px -10px rgba(54, 79, 117, 0.16);
-  --shadow: 0 10px 26px -6px rgba(54, 79, 117, 0.14);
-  --shadow-lg: 0 24px 56px -12px rgba(34, 44, 62, 0.18);
+  --surface-raised-2: #eef1f6;
+  --glass-bg: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(26, 34, 48, 0.1);
+  --card-border: rgba(26, 34, 48, 0.08);
+  --surface-card: rgba(255, 255, 255, 0.92);
+  --shadow-mauve: 0 12px 30px -10px rgba(26, 34, 48, 0.16);
+  --shadow: 0 8px 22px -10px rgba(26, 34, 48, 0.14);
+  --shadow-lg: 0 28px 64px -16px rgba(20, 28, 44, 0.22);
 
-  /* Elevasi permukaan */
-  --rim: rgba(255, 255, 255, 0.96);
-  --edge: rgba(79, 99, 134, 0.14);
-  --bevel: rgba(79, 99, 134, 0.22);
-  --recessed: rgba(79, 99, 134, 0.075);
-  --shadow-soft: rgba(54, 79, 117, 0.08);
-  --shadow-air: rgba(54, 79, 117, 0.15);
+  /* Elevasi keramik */
+  --rim: rgba(255, 255, 255, 0.92);
+  --edge: rgba(26, 34, 48, 0.08);
+  --bevel: rgba(26, 34, 48, 0.14);
+  --recessed: rgba(26, 34, 48, 0.055);
+  --shadow-soft: rgba(26, 34, 48, 0.08);
+  --shadow-air: rgba(26, 34, 48, 0.16);
 
-  /* Kanvas cool slate-blue */
-  --bg-top: #f8fafc;
-  --bg-mid: #f0f4f9;
-  --bg-bottom: #e8eef5;
+  /* Kanvas porselen sejuk */
+  --bg-top: #f4f6f8;
+  --bg-mid: #eff2f6;
+  --bg-bottom: #e9edf2;
 
-  /* Mist Slate aksen merek, kontras >= 6:1 di #e8eef5 dan #f8fafc */
-  --brand-a: #3b5275;
-  --brand-m: #506a91;
-  --brand-b: #324666;
+  /* Slate Iris aksen merek */
+  --brand-a: #465678;
+  --brand-m: #55668c;
+  --brand-b: #344663;
 
   /* Frosted Mineral Tile */
-  --glass-surface: rgba(255, 255, 255, 0.66);
-  --tile-rim: rgba(255, 255, 255, 0.88);
-  --glass-shadow: rgba(54, 79, 117, 0.12);
-  --ease-tile: cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-surface: rgba(255, 255, 255, 0.85);
+  --tile-rim: rgba(255, 255, 255, 0.9);
+  --glass-shadow: rgba(26, 34, 48, 0.12);
+  --ease-tile: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --tile-sheen: rgba(255, 255, 255, 0.75);
-  --tile-inset: rgba(255, 255, 255, 0.94);
+  --tile-sheen: rgba(255, 255, 255, 0.55);
+  --tile-inset: rgba(255, 255, 255, 0.9);
   --tile-ink: var(--ink);
-  --control: 79, 99, 134;
+  --control: 70, 86, 120;
 
-  /* Latar & tirai perpindahan Home ↔ Projects */
-  --wp-glow-a: rgba(255, 255, 255, 0.74);
-  --wp-glow-b: rgba(185, 205, 228, 0.52);
-  --veil-lavender: #eef4fa;
-  --veil-mist: #d6e4f2;
+  /* Tirai perpindahan Home <-> Projects */
+  --wp-glow-a: rgba(255, 255, 255, 0.5);
+  --wp-glow-b: rgba(211, 220, 233, 0.25);
+  --veil-lavender: #eff2f7;
+  --veil-mist: #dde5f0;
 
-  /* Palet Mist Paper (Home Edisi Buku, serasi dengan /tools/ Mist Blue) */
-  --paper-bg: #f6f9fc;
-  --paper-surface: #eef4fa;
-  --paper-border: #d6e4f2;
-  --paper-border-strong: #b9cde4;
-  --paper-ink: #1e293b;
-  --paper-ink-2: #3d4f66;
-  --paper-ink-3: #576b85;
-  --paper-accent: #3b5275;
-  --paper-accent-ink: #f7fbff;
-  --paper-subtle: #e4eef7;
-  --paper-dot: #c3d5e8;
+  /* Palet Ceramic Mist (Home & /tools/) */
+  --paper-bg: #f4f6f8;
+  --paper-surface: #e9edf2;
+  --paper-subtle: #dfe5ee;
+  --paper-raised: #ffffff;
+  --paper-border: #d8e0ea;
+  --paper-border-strong: #bcc8d8;
+  --paper-ink: #1a2230;
+  --paper-ink-2: #3a485e;
+  --paper-ink-3: #58687f;
+  --paper-accent: #465678;
+  --paper-accent-ink: #f7f9fc;
+  --paper-dot: #c3cfe0;
 
   --font-serif: 'Fraunces', Georgia, serif;
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
@@ -95,72 +99,76 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --quartz: #4f6386;
-    --lilac: #243450;
-    --rose: #223047;
-    --periwinkle: #2a3a54;
-    --mint: #1f3a31;
+    --lilac: #242c3c;
+    --rose: #1b212d;
+    --periwinkle: #2d384d;
+    --mint: #1d352e;
 
-    --mist-1: #1a2333;
-    --mist-2: #243450;
-    --mist-3: #2f4566;
+    --mist-1: #1b212d;
+    --mist-2: #242c3c;
+    --mist-3: #2d384d;
 
-    --glyph-ink: #d6e0ee;
-    --glyph-accent: #7f95ba;
+    --glyph-ink: #dde6f4;
+    --glyph-accent: #91a6c7;
 
-    --ink: #e8eef7;
-    --ink-2: #b5c4da;
-    --ink-3: #8395b2;
-    --signal: #8fd3bf;
-    --surface: #18202f;
-    --surface-2: #1f2b3f;
-    --surface-raised: #27364f;
-    --surface-raised-2: #1e2a3f;
-    --glass-bg: rgba(24, 32, 47, 0.8);
-    --glass-border: rgba(214, 224, 238, 0.13);
-    --card-border: rgba(214, 224, 238, 0.13);
-    --surface-card: rgba(31, 43, 63, 0.88);
-    --shadow-mauve: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
-    --shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
-    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.56);
+    --ink: #ebf0f7;
+    --ink-2: #b8c4d6;
+    --ink-3: #8a9ab3;
+    --signal: #84d6b8;
+    --rose-clay: #f2ada4;
+    --rose-clay-soft: rgba(242, 173, 164, 0.16);
+    --rose-clay-border: rgba(242, 173, 164, 0.34);
+    --surface: #1b212d;
+    --surface-2: #242c3c;
+    --surface-raised: #242c3c;
+    --surface-raised-2: #1b212d;
+    --glass-bg: rgba(27, 33, 45, 0.88);
+    --glass-border: rgba(235, 240, 247, 0.1);
+    --card-border: rgba(235, 240, 247, 0.08);
+    --surface-card: rgba(27, 33, 45, 0.92);
+    --shadow-mauve: 0 12px 30px -8px rgba(0, 0, 0, 0.48);
+    --shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.44);
+    --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.58);
 
-    --rim: rgba(214, 224, 238, 0.15);
-    --edge: rgba(214, 224, 238, 0.12);
-    --bevel: rgba(6, 10, 18, 0.56);
-    --recessed: rgba(8, 12, 20, 0.36);
-    --shadow-soft: rgba(0, 0, 0, 0.28);
-    --shadow-air: rgba(0, 0, 0, 0.48);
+    --rim: rgba(235, 240, 247, 0.11);
+    --edge: rgba(235, 240, 247, 0.09);
+    --bevel: rgba(0, 0, 0, 0.52);
+    --recessed: rgba(8, 12, 20, 0.38);
+    --shadow-soft: rgba(0, 0, 0, 0.32);
+    --shadow-air: rgba(0, 0, 0, 0.52);
 
-    --bg-top: #141b27; /* = meta theme-color gelap */
-    --bg-mid: #1a2333;
-    --bg-bottom: #1f2c40;
+    --bg-top: #131720; /* = meta theme-color gelap */
+    --bg-mid: #171c27;
+    --bg-bottom: #1c2433;
 
-    --brand-a: #d6e0ee;
-    --brand-m: #c3d1e6;
-    --brand-b: #a8bdd9;
+    --brand-a: #b8c9e8;
+    --brand-m: #cbd8ef;
+    --brand-b: #9cb2d6;
 
-    /* tile tetap terang agar glyph duotone di dalamnya selalu kontras */
-    --glass-surface: rgba(255, 255, 255, 0.88);
-    --tile-rim: rgba(255, 255, 255, 0.55);
+    /* tile tetap kontras di gelap */
+    --glass-surface: rgba(40, 50, 68, 0.92);
+    --tile-rim: rgba(235, 240, 247, 0.14);
     --glass-shadow: rgba(0, 0, 0, 0.42);
-    --tile-ink: #222c3e;
-    --control: 214, 224, 238;
+    --tile-ink: #ebf0f7;
+    --control: 184, 201, 232;
 
-    --wp-glow-a: rgba(127, 149, 186, 0.16);
-    --wp-glow-b: rgba(47, 69, 102, 0.28);
-    --veil-lavender: #1a2333;
-    --veil-mist: #1f2c40;
+    --wp-glow-a: rgba(145, 166, 199, 0.08);
+    --wp-glow-b: rgba(45, 56, 77, 0.18);
+    --veil-lavender: #181e2a;
+    --veil-mist: #1e2636;
 
-    --paper-bg: #141b27;
-    --paper-surface: #1a2333;
-    --paper-border: #283750;
-    --paper-border-strong: #3b5073;
-    --paper-ink: #e8eef7;
-    --paper-ink-2: #b8c7dc;
-    --paper-ink-3: #8ba0be;
-    --paper-accent: #b9cde4;
-    --paper-accent-ink: #141b27;
-    --paper-subtle: #202c40;
-    --paper-dot: #314461;
+    --paper-bg: #131720;
+    --paper-surface: #1b212d;
+    --paper-subtle: #242c3c;
+    --paper-raised: #242c3c;
+    --paper-border: #2c3648;
+    --paper-border-strong: #3f4c63;
+    --paper-ink: #ebf0f7;
+    --paper-ink-2: #b8c4d6;
+    --paper-ink-3: #8a9ab3;
+    --paper-accent: #b8c9e8;
+    --paper-accent-ink: #131720;
+    --paper-dot: #2c3648;
   }
 }
 
@@ -199,8 +207,18 @@ button {
   padding: 0;
   cursor: pointer;
 }
+button:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+a[href],
+summary,
+select,
+label[for] {
+  cursor: pointer;
+}
 :focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--paper-accent);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -259,7 +277,7 @@ button {
 }
 @media (prefers-reduced-transparency: reduce) {
   .app-tile {
-    background-color: #fff;
+    background-color: var(--icon-bg, var(--surface-raised));
   }
 }
 @media (prefers-contrast: more) {
@@ -321,10 +339,27 @@ button {
   align-items: center;
   padding: 3px;
   border-radius: 9999px;
-  background-color: var(--paper-surface);
-  border: 1px solid var(--paper-border);
-  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.08);
+  background-color: var(--glass-bg);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge),
+    0 6px 20px -8px rgba(26, 34, 48, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   white-space: nowrap;
+}
+@media (max-width: 767px), (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  .island {
+    background-color: var(--paper-raised);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+[data-perf='lite'] .island {
+  background-color: var(--paper-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .island-spaces {
   display: flex;
@@ -770,8 +805,8 @@ button {
 .mock-chop-save {
   padding: 4px 10px;
   border-radius: 999px;
-  background: light-dark(rgba(184, 83, 70, 0.14), rgba(224, 126, 114, 0.2));
-  color: light-dark(#9a3e33, #f3a69c);
+  background: var(--rose-clay-soft);
+  color: var(--rose-clay);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
@@ -876,9 +911,9 @@ html.is-leaving {
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
-  background: var(--paper-surface);
-  border: 1px solid var(--paper-border);
+  border-radius: 11px;
+  background: var(--paper-subtle);
+  box-shadow: inset 0 1.5px 4px -1px rgba(26, 34, 48, 0.08);
 }
 
 .seg-tab {
@@ -886,14 +921,14 @@ html.is-leaving {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
-  padding: 0 11px;
+  min-height: 30px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: transparent;
   color: var(--paper-ink-2);
   font-family: var(--font-body);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -911,10 +946,11 @@ html.is-leaving {
 .seg-tab-pill {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
-  background: var(--surface-raised);
-  border: 1px solid var(--paper-border);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 1px 3px rgba(26, 34, 48, 0.1);
 }
 
 .seg-tab-label {
@@ -980,8 +1016,7 @@ html.is-leaving {
 .cmd-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.36);
-  backdrop-filter: blur(3px);
+  background: rgba(19, 23, 32, 0.36);
 }
 
 .cmd-dialog {
@@ -991,10 +1026,12 @@ html.is-leaving {
   max-height: min(72vh, 520px);
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  background: var(--paper-bg);
-  border: 1px solid var(--paper-border-strong);
-  box-shadow: 0 24px 64px -16px rgba(15, 23, 42, 0.32);
+  border-radius: 22px;
+  background: var(--paper-raised);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge),
+    var(--shadow-lg);
   overflow: hidden;
   color: var(--paper-ink);
 }
@@ -1107,9 +1144,7 @@ html.is-leaving {
 
 .cmd-item-group {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.72rem;
   color: var(--paper-ink-3);
 }
 

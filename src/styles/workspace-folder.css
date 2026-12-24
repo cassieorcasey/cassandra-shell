@@ -1,23 +1,27 @@
 /* Kotak folder workspace 1:1 (dipakai bersama Home & /tools/ agar animasi FLIP flyFolders presisi) */
 
 :root {
-  --icon-bg: #d4dfee;
-  --glyph-ink: #2f4564;
-  --glyph-accent: #7693b8;
+  --icon-bg: #dde5f0;
+  --glyph-ink: #344663;
+  --glyph-accent: #859ab8;
   --glyph-mid: color-mix(in srgb, var(--glyph-ink) 68%, var(--icon-bg));
   --glyph-back: color-mix(in srgb, var(--glyph-ink) 38%, var(--icon-bg));
-  --folder-surface: #eaeff6;
-  --folder-shadow: 0 8px 24px rgba(30, 44, 68, 0.12);
+  --folder-surface: #e9edf2;
+  --folder-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 22px -10px rgba(26, 34, 48, 0.14);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --icon-bg: #2e3748;
-    --glyph-ink: #dce6f5;
-    --glyph-accent: #8fa8cc;
+    --icon-bg: #283244;
+    --glyph-ink: #dde6f4;
+    --glyph-accent: #91a6c7;
     --glyph-mid: color-mix(in srgb, var(--glyph-ink) 68%, var(--icon-bg));
     --glyph-back: color-mix(in srgb, var(--glyph-ink) 38%, var(--icon-bg));
-    --folder-surface: #1e232e;
-    --folder-shadow: 0 8px 24px rgba(8, 11, 18, 0.34);
+    --folder-surface: #1b212d;
+    --folder-shadow:
+      inset 0 1px 0 rgba(235, 240, 247, 0.1),
+      0 10px 24px -10px rgba(0, 0, 0, 0.44);
   }
 }
 
@@ -37,14 +41,20 @@
 /* Borderless tonal squircle tile */
 .project-tile.app-tile[data-app] {
   --mark: 0.7;
-  background: var(--icon-bg);
+  background-color: var(--icon-bg);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.35), transparent 60%);
   border: 0;
   border-radius: 22.5%;
-  box-shadow: 0 2px 10px rgba(30, 44, 68, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 8px -2px rgba(26, 34, 48, 0.1);
 }
 @media (prefers-color-scheme: dark) {
   .project-tile.app-tile[data-app] {
-    box-shadow: 0 2px 10px rgba(8, 11, 18, 0.24);
+    background-image: none;
+    box-shadow:
+      inset 0 1px 0 rgba(235, 240, 247, 0.12),
+      0 2px 10px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -57,7 +67,7 @@
   background: var(--folder-surface);
   border: 0;
   box-shadow: var(--folder-shadow);
-  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), box-shadow 180ms ease;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
 }
 .tools-folder-card.is-single {
   background: var(--icon-bg);
@@ -76,7 +86,8 @@
   width: 44px;
   height: 44px;
   border-radius: 11px;
-  background: color-mix(in srgb, var(--icon-bg) 42%, transparent);
+  background: color-mix(in srgb, var(--icon-bg) 52%, transparent);
+  box-shadow: inset 0 1.5px 4px -1px rgba(26, 34, 48, 0.08);
   border: 0;
 }
 

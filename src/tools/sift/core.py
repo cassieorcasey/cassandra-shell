@@ -1,11 +1,11 @@
-"""Sift (Basalt 1.3.0) core for the browser.
+"""Sift (Basalt 1.4.0) core for the browser.
 
 Salinan ringan dari cassieorcasey/sift (paket `tkdl`): validasi URL TikTok (video,
-foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian,
-seleksi foto parsial, penamaan berkas, serta metadata pratinjau & deteksi duplikat.
-Jaringan (fetch TikWM + unduh CDN) dikerjakan JavaScript karena Pyodide tidak punya
-soket; yang di sini hanya aturan murni, tanpa `requests`, SQLite, atau FFmpeg. Semua
-jawaban berupa string JSON.
+foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian
+dan kandidat Source Fidelity tanpa watermark, seleksi foto parsial, penamaan berkas,
+serta metadata pratinjau & deteksi duplikat. Jaringan (fetch TikWM + unduh CDN) dikerjakan
+JavaScript karena Pyodide tidak punya soket; yang di sini hanya aturan murni, tanpa
+`requests`, SQLite, atau FFmpeg. Semua jawaban berupa string JSON.
 """
 
 import json
@@ -159,9 +159,18 @@ def pick(meta, hd=False, watermark=False):
     return next((v for k in choices for v in meta["variants"] if v["kind"] == k), None)
 
 
+def fidelity_candidates(meta):
+    """Kembalikan kandidat MP4 tanpa watermark terurut untuk Source Fidelity (mp4_hd, mp4_nowm)."""
+    order = ("mp4_hd", "mp4_nowm")
+    by_kind = {v["kind"]: v for v in meta["variants"] if v["kind"] in order}
+    return [by_kind[k] for k in order if k in by_kind]
+
+
 def plan(url, payload, fmt, quality, naming, with_audio=False):
     if fmt not in ("auto", "mp4", "mp3", "photo"):
         raise SiftError("E_INPUT", "Format tidak dikenali.")
+    if quality not in ("nowm", "hd", "wm", "source"):
+        raise SiftError("E_INPUT", "Kualitas tidak dikenali.")
     meta = parse_tikwm(payload)
     audio_available = bool(meta["audio_url"])
     formats_available = (
@@ -196,7 +205,12 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "formats_available": formats_available,
             "audio_available": audio_available,
             "photo_count": photo_count,
+            "quality_requested": quality,
             "quality_status": "standard",
+            "integrity_status": "pending",
+            "fidelity_scan_status": "pending",
+            "original_status": "not_checked",
+            "candidates": [],
         }
 
     if target == "photo":
@@ -229,14 +243,28 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "photo_count": photo_count,
             "photo_total": photo_count,
             "selected_photos": [p["index"] for p in meta["photos"]],
+            "quality_requested": quality,
             "quality_status": "standard",
+            "integrity_status": "pending",
+            "fidelity_scan_status": "pending",
+            "original_status": "not_checked",
+            "candidates": [],
         }
 
     if meta["media_type"] == "photo":
         raise SiftError("E_FORMAT", "Postingan ini adalah album foto. Pilih Auto atau Foto.")
-    variant = pick(meta, hd=quality == "hd", watermark=quality == "wm")
-    if not variant:
-        raise SiftError("E_PROVIDER", "TikWM tidak memiliki varian ini. Coba pilihan lain.")
+    if quality == "source":
+        candidates = fidelity_candidates(meta)
+        if not candidates:
+            raise SiftError("E_QUALITY", "TikWM tidak menyediakan kandidat MP4 tanpa watermark.")
+        variant = candidates[0]
+        quality_status = "pending"
+    else:
+        variant = pick(meta, hd=quality == "hd", watermark=quality == "wm")
+        if not variant:
+            raise SiftError("E_PROVIDER", "TikWM tidak memiliki varian ini. Coba pilihan lain.")
+        candidates = [variant]
+        quality_status = "pending" if quality == "hd" else "standard"
     return {
         "canonical_url": url,
         "video_id": meta["id"],
@@ -257,7 +285,12 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
         "formats_available": formats_available,
         "audio_available": audio_available,
         "photo_count": 0,
-        "quality_status": "pending" if quality == "hd" else "standard",
+        "quality_requested": quality,
+        "quality_status": quality_status,
+        "integrity_status": "pending",
+        "fidelity_scan_status": "pending",
+        "original_status": "not_checked",
+        "candidates": candidates,
     }
 
 

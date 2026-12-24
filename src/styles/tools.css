@@ -4568,6 +4568,45 @@
   background: color-mix(in srgb, var(--chop-accent) 16%, var(--surface));
   color: var(--ink);
 }
+[data-win='sift'] .sift-badge.is-verified {
+  background: color-mix(in srgb, #2e7d5b 16%, var(--surface));
+  color: var(--ink);
+}
+[data-win='sift'] .sift-fidelity-note {
+  color: var(--ink-2);
+  font: 600 10.5px/1.35 var(--font-mono);
+}
+[data-win='sift'] .sift-fidelity-details {
+  margin-top: 4px;
+  font-size: 11.5px;
+}
+[data-win='sift'] .sift-fidelity-details summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-weight: 600;
+  user-select: none;
+}
+[data-win='sift'] .sift-fidelity-details summary:hover {
+  color: var(--ink);
+}
+[data-win='sift'] .sift-fidelity-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--mist-1);
+  min-width: 0;
+}
+[data-win='sift'] .sift-fidelity-reason {
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+[data-win='sift'] .sift-fidelity-warn {
+  color: var(--chop-accent);
+}
 [data-win='sift'] .sift-mono {
   overflow: hidden;
   text-overflow: ellipsis;

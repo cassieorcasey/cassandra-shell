@@ -1,17 +1,21 @@
 import { expect, test } from 'vitest';
 import {
   albumFingerprintPayload,
+  compareFidelityInspections,
   computeAlbumFingerprint,
   DEFAULTS,
   detectImageExt,
+  explainFidelityChoice,
   filterHistory,
   formatDuration,
+  formatFidelitySummary,
   formatPhotoMemberName,
   formatSelectionRange,
   formatShortHash,
   GALLERY_TTL_MS,
   HISTORY_KEY,
   imageMimeType,
+  inspectMp4,
   isRateLimitMessage,
   isRetryableStatus,
   looksLikeMedia,
@@ -64,8 +68,8 @@ const sampleEntry = (over: Partial<SiftHistoryEntry> = {}): SiftHistoryEntry => 
   ...over,
 });
 
-test('SIFT_VERSION matches Basalt 1.3.0 and exposes scoped history key and gallery TTL', () => {
-  expect(SIFT_VERSION).toBe('Basalt 1.3.0');
+test('SIFT_VERSION matches Basalt 1.4.0 and exposes scoped history key and gallery TTL', () => {
+  expect(SIFT_VERSION).toBe('Basalt 1.4.0');
   expect(HISTORY_KEY).toBe('tools.sift.history');
   expect(GALLERY_TTL_MS).toBe(600_000);
   expect(DEFAULTS.duplicate).toBe('auto');
@@ -263,6 +267,8 @@ test('every error code has a message in English and Indonesian', () => {
     'E_NOT_FOUND',
     'E_SLIDESHOW',
     'E_NO_AUDIO',
+    'E_QUALITY',
+    'E_INTEGRITY',
     'E_PROVIDER',
     'E_NETWORK',
     'E_RATE',
@@ -273,4 +279,172 @@ test('every error code has a message in English and Indonesian', () => {
     expect(siftErrorMessage(code, 'en').length).toBeGreaterThan(5);
     expect(siftErrorMessage(code, 'id').length).toBeGreaterThan(5);
   }
+});
+
+function box(type: string, payload: Uint8Array): Uint8Array {
+  const out = new Uint8Array(8 + payload.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, out.length, false);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(payload, 8);
+  return out;
+}
+
+function concat(...parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((sum, p) => sum + p.length, 0);
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+function u32(n: number): Uint8Array {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setUint32(0, n, false);
+  return out;
+}
+
+function makeSyntheticMp4(opts: {
+  width: number;
+  height: number;
+  fps: number;
+  frames: number;
+  codec?: string;
+  withAudio?: boolean;
+  sampleBytes?: number;
+}): Uint8Array {
+  const timescale = 30000;
+  const delta = Math.round(timescale / opts.fps);
+  const totalTicks = delta * opts.frames;
+
+  const ftyp = box('ftyp', new TextEncoder().encode('isom\x00\x00\x02\x00isommp41'));
+
+  const mvhdPayload = new Uint8Array(100);
+  const mvhdView = new DataView(mvhdPayload.buffer);
+  mvhdView.setUint32(12, timescale, false);
+  mvhdView.setUint32(16, totalTicks, false);
+  const mvhd = box('mvhd', mvhdPayload);
+
+  const tkhdPayload = new Uint8Array(84);
+  const tkhdView = new DataView(tkhdPayload.buffer);
+  tkhdView.setUint32(40, 0x00010000, false); // identity matrix a
+  tkhdView.setUint32(76, opts.width << 16, false);
+  tkhdView.setUint32(80, opts.height << 16, false);
+  const tkhd = box('tkhd', tkhdPayload);
+
+  const mdhdPayload = new Uint8Array(24);
+  const mdhdView = new DataView(mdhdPayload.buffer);
+  mdhdView.setUint32(12, timescale, false);
+  mdhdView.setUint32(16, totalTicks, false);
+  const mdhd = box('mdhd', mdhdPayload);
+
+  const hdlrVidePayload = new Uint8Array(24);
+  hdlrVidePayload.set(new TextEncoder().encode('vide'), 8);
+  const hdlrVide = box('hdlr', hdlrVidePayload);
+
+  const fourcc = (opts.codec ?? 'avc1').slice(0, 4).padEnd(4, ' ');
+  const videEntry = new Uint8Array(86);
+  const veView = new DataView(videEntry.buffer);
+  veView.setUint32(0, videEntry.length, false);
+  videEntry.set(new TextEncoder().encode(fourcc), 4);
+  veView.setUint16(32, opts.width, false);
+  veView.setUint16(34, opts.height, false);
+  const stsdVide = box('stsd', concat(u32(0), u32(1), videEntry));
+
+  const stts = box('stts', concat(u32(0), u32(1), u32(opts.frames), u32(delta)));
+  const stsz = box('stsz', concat(u32(0), u32(opts.sampleBytes ?? 12000), u32(opts.frames)));
+
+  const videTrak = box('trak', concat(tkhd, box('mdia', concat(mdhd, hdlrVide, box('minf', box('stbl', concat(stsdVide, stts, stsz)))))));
+
+  const moovParts = [mvhd, videTrak];
+  if (opts.withAudio) {
+    const hdlrSounPayload = new Uint8Array(24);
+    hdlrSounPayload.set(new TextEncoder().encode('soun'), 8);
+    const sounEntry = new Uint8Array(36);
+    const seView = new DataView(sounEntry.buffer);
+    seView.setUint32(0, sounEntry.length, false);
+    sounEntry.set(new TextEncoder().encode('mp4a'), 4);
+    seView.setUint16(24, 2, false);
+    seView.setUint32(32, 44100 << 16, false);
+    const stsdSoun = box('stsd', concat(u32(0), u32(1), sounEntry));
+    moovParts.push(box('trak', box('mdia', concat(mdhd, box('hdlr', hdlrSounPayload), box('minf', box('stbl', stsdSoun))))));
+  }
+
+  return concat(ftyp, box('moov', concat(...moovParts)));
+}
+
+test('inspectMp4 parses video/audio metadata and ranks candidates without FFmpeg', () => {
+  const hd = makeSyntheticMp4({ width: 1080, height: 1920, fps: 30, frames: 90, codec: 'avc1', withAudio: true, sampleBytes: 24000 });
+  const sd = makeSyntheticMp4({ width: 720, height: 1280, fps: 30, frames: 90, codec: 'avc1', withAudio: true, sampleBytes: 12000 });
+
+  const ihd = inspectMp4(hd, 'AAAA');
+  const isd = inspectMp4(sd, 'BBBB');
+
+  expect(ihd.sha256).toBe('aaaa');
+  expect(ihd.video.width).toBe(1080);
+  expect(ihd.video.height).toBe(1920);
+  expect(ihd.video.fps).toBe(30);
+  expect(ihd.video.codec).toBe('h264');
+  expect(ihd.video.cadence).toBe('cfr');
+  expect(ihd.video.scanStatus).toBe('complete');
+  expect(ihd.audioStatus).toBe('verified');
+  expect(ihd.audioStreams[0]).toMatchObject({ codec: 'aac', channels: 2, sampleRateHz: 44100 });
+  expect(formatFidelitySummary(ihd.video)).toBe('1080×1920 · 30 fps · CFR · H264');
+
+  expect(compareFidelityInspections(ihd, isd)).toBeGreaterThan(0);
+  expect(compareFidelityInspections(isd, ihd)).toBeLessThan(0);
+
+  const reason = explainFidelityChoice(
+    ihd,
+    [
+      { variant: 'mp4_hd', status: 'selected', width: 1080, height: 1920, fps: 30, codec: 'h264', scan: 'complete', audio: 'verified' },
+      { variant: 'mp4_nowm', status: 'evaluated', width: 720, height: 1280, fps: 30, codec: 'h264', scan: 'complete', audio: 'verified' },
+    ],
+    'en',
+  );
+  expect(reason).toContain('resolution');
+
+  expect(() => inspectMp4(new TextEncoder().encode('not-an-mp4'), '00')).toThrowError(SiftFailure);
+  try {
+    inspectMp4(MP4_HEAD, '00');
+  } catch (err) {
+    expect((err as SiftFailure).code).toBe('E_QUALITY');
+  }
+});
+
+test('matchesHistoryEntry and parseHistory enforce source_verified for quality=source', () => {
+  const sourceVerified = sampleEntry({
+    id: 10,
+    quality: 'source',
+    quality_requested: 'source',
+    quality_status: 'verified',
+    integrity_status: 'source_verified',
+    fidelity_scan_status: 'complete',
+    original_status: 'not_checked',
+  });
+  const sourcePending = sampleEntry({
+    id: 11,
+    quality: 'source',
+    integrity_status: 'pending',
+  });
+  const sourceFailed = sampleEntry({
+    id: 12,
+    quality: 'source',
+    integrity_status: 'failed',
+  });
+  const sourceOpts = { ...DEFAULTS, quality: 'source' as const };
+
+  expect(matchesHistoryEntry(sourceVerified, '123', sourceOpts, 'video')).toBe(true);
+  expect(matchesHistoryEntry(sourcePending, '123', sourceOpts, 'video')).toBe(false);
+  expect(matchesHistoryEntry(sourceFailed, '123', sourceOpts, 'video')).toBe(false);
+
+  const parsed = parseHistory(JSON.stringify([sourceVerified, sourceFailed, { ...sourcePending, integrity_status: undefined }]));
+  expect(parsed).toHaveLength(3);
+  expect(parsed[0].quality).toBe('source');
+  expect(parsed[0].integrity_status).toBe('source_verified');
+  expect(parsed[1].integrity_status).toBe('failed');
+  expect(parsed[2].integrity_status).toBe('pending');
 });

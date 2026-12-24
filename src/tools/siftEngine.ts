@@ -1,9 +1,13 @@
+import type { HomeLang } from '../lib/homeCopy';
 import { buildStoredZip, type ZipEntry } from './chop';
 import {
+  compareFidelityInspections,
   computeAlbumFingerprint,
   detectImageExt,
+  explainFidelityChoice,
   formatPhotoMemberName,
   imageMimeType,
+  inspectMp4,
   isRateLimitMessage,
   isRetryableStatus,
   looksLikeMedia,
@@ -19,11 +23,20 @@ import {
   SiftFailure,
   tikwmUrl,
   TIKWM_TIMEOUT_MS,
+  type SiftCandidate,
+  type SiftCandidateRow,
+  type SiftFidelityInspection,
+  type SiftFidelityReport,
   type SiftHistoryMember,
   type SiftImageExt,
+  type SiftIntegrityStatus,
   type SiftMediaType,
   type SiftOptions,
+  type SiftOriginalStatus,
   type SiftPlan,
+  type SiftQualityStatus,
+  type SiftScanStatus,
+  type SiftWarning,
 } from './sift';
 import type { FromSiftWorker, ToSiftWorker } from './sift.worker';
 
@@ -36,6 +49,13 @@ export interface DownloadResult {
   sha256: string;
   contentSha256: string;
   members: SiftHistoryMember[];
+  selectedVariant?: SiftPlan['variant'];
+  qualityStatus?: SiftQualityStatus;
+  integrityStatus?: SiftIntegrityStatus;
+  fidelityScanStatus?: SiftScanStatus;
+  originalStatus?: SiftOriginalStatus;
+  warnings?: SiftWarning[];
+  fidelity?: SiftFidelityReport;
 }
 
 interface Pending {
@@ -335,6 +355,161 @@ async function downloadAlbum(
     sha256: zipHash,
     contentSha256,
     members: [...members, { name: plan.filename, role: 'archive', bytes: zipBytes.byteLength, sha256: zipHash }],
+  };
+}
+
+/**
+ * Source Fidelity Engine (Basalt 1.4.0): mengunduh, menginspeksi kontainer MP4 murni,
+ * memeringkatkan seluruh kandidat TikWM tanpa watermark, menyusun peringatan kualitas,
+ * lalu memverifikasi ulang SHA-256 Blob hasil sebelum dikembalikan.
+ */
+export async function downloadSourceFidelity(
+  plan: SiftPlan,
+  onProgress: (loaded: number, total: number | null) => void,
+  signal: AbortSignal,
+  lang: HomeLang = 'en',
+): Promise<DownloadResult> {
+  const rawCandidates: SiftCandidate[] =
+    plan.candidates && plan.candidates.length > 0
+      ? plan.candidates
+      : [{ kind: plan.variant === 'mp4_hd' ? 'mp4_hd' : 'mp4_nowm', url: plan.media_url, size: plan.size }];
+  const candidates = rawCandidates.filter((c) => c.kind === 'mp4_hd' || c.kind === 'mp4_nowm');
+  if (candidates.length === 0) throw new SiftFailure('E_QUALITY');
+
+  interface Evaluated {
+    candidate: SiftCandidate;
+    bytes: Uint8Array<ArrayBuffer>;
+    inspection: SiftFidelityInspection;
+    row: SiftCandidateRow;
+  }
+
+  const inspectionsByHash = new Map<string, SiftFidelityInspection>();
+  const rows: SiftCandidateRow[] = [];
+  const evaluated: Evaluated[] = [];
+  let failures = 0;
+  let lastError: SiftFailure | null = null;
+
+  for (const candidate of candidates) {
+    if (signal.aborted) throw aborted();
+    try {
+      const { chunks, size } = await fetchStream(candidate.url, MAX_BYTES, onProgress, signal);
+      const head = readHead(chunks, 32);
+      if (!looksLikeMedia(head, false)) throw new SiftFailure('E_IO');
+      const bytes = concatBytes(chunks, size);
+      const sha256 = await sha256Hex(bytes);
+      let inspection = inspectionsByHash.get(sha256);
+      if (!inspection) {
+        inspection = inspectMp4(bytes, sha256);
+        inspectionsByHash.set(sha256, inspection);
+      }
+      const v = inspection.video;
+      const row: SiftCandidateRow = {
+        variant: candidate.kind,
+        status: 'evaluated',
+        width: v.width,
+        height: v.height,
+        fps: v.fps,
+        codec: v.codec,
+        bitrate_bps: v.bitrateBps,
+        cadence: v.cadence,
+        scan: v.scanStatus,
+        audio: inspection.audioStatus,
+        warnings: [...inspection.warnings],
+      };
+      rows.push(row);
+      evaluated.push({ candidate, bytes, inspection, row });
+    } catch (err) {
+      if (signal.aborted || (err instanceof SiftFailure && err.code === 'E_CANCELLED')) {
+        throw aborted();
+      }
+      failures += 1;
+      const failure = err instanceof SiftFailure ? err : new SiftFailure('E_QUALITY');
+      lastError = failure;
+      rows.push({
+        variant: candidate.kind,
+        status: 'excluded',
+        error: failure.code,
+      });
+    }
+  }
+
+  if (evaluated.length === 0) {
+    throw lastError ?? new SiftFailure('E_QUALITY');
+  }
+
+  let best = evaluated[0];
+  for (let i = 1; i < evaluated.length; i++) {
+    if (compareFidelityInspections(evaluated[i].inspection, best.inspection) > 0) {
+      best = evaluated[i];
+    }
+  }
+  best.row.status = 'selected';
+
+  const winner = best.inspection;
+  const wv = winner.video;
+  const warnings: SiftWarning[] = [...winner.warnings];
+  const addWarning = (w: SiftWarning) => {
+    if (!warnings.includes(w)) warnings.push(w);
+  };
+
+  const hasPartial = failures > 0 || evaluated.some((ev) => ev.inspection.video.scanStatus !== 'complete');
+  if (hasPartial) addWarning('FIDELITY_PARTIAL');
+
+  const winnerArea = wv.width * wv.height;
+  const winnerFps = wv.fps ?? 0;
+  if (
+    evaluated.some(
+      (ev) =>
+        ev !== best &&
+        ev.inspection.video.width * ev.inspection.video.height < winnerArea &&
+        ev.inspection.video.fps !== null &&
+        winnerFps > 0 &&
+        ev.inspection.video.fps > winnerFps,
+    )
+  ) {
+    addWarning('RESOLUTION_FPS_TRADEOFF');
+  }
+
+  if (
+    plan.duration_s !== null &&
+    plan.duration_s > 0 &&
+    winner.containerDurationS !== null &&
+    Math.abs(winner.containerDurationS - plan.duration_s) > Math.max(1, plan.duration_s * 0.02)
+  ) {
+    addWarning('DURATION_MISMATCH');
+  }
+
+  const blob = new Blob([best.bytes], { type: 'video/mp4' });
+  const ok = await verifyBlobSha256(blob, winner.sha256);
+  if (!ok) throw new SiftFailure('E_INTEGRITY');
+
+  const fidelity: SiftFidelityReport = {
+    policy_version: 1,
+    scan_completed: winner.scanCompleted,
+    source_sha256: winner.sha256,
+    output_sha256: winner.sha256,
+    video: wv,
+    audio_streams: winner.audioStreams,
+    audio_status: winner.audioStatus,
+    container_duration_s: winner.containerDurationS,
+    selection_reason: explainFidelityChoice(winner, rows, lang),
+    candidates: rows,
+  };
+
+  return {
+    blob,
+    filename: plan.filename,
+    withAudio: false,
+    sha256: winner.sha256,
+    contentSha256: winner.sha256,
+    members: [{ name: plan.filename, role: 'video', bytes: best.bytes.byteLength, sha256: winner.sha256 }],
+    selectedVariant: best.candidate.kind,
+    qualityStatus: hasPartial ? 'partial' : 'verified',
+    integrityStatus: 'source_verified',
+    fidelityScanStatus: wv.scanStatus,
+    originalStatus: 'not_checked',
+    warnings,
+    fidelity,
   };
 }
 

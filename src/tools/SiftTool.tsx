@@ -6,6 +6,7 @@ import {
   DEFAULTS,
   filterHistory,
   formatDuration,
+  formatFidelitySummary,
   formatHistoryDate,
   formatSelectionRange,
   formatShortHash,
@@ -24,14 +25,27 @@ import {
   type SiftDownloadStatus,
   type SiftDuplicatePolicy,
   type SiftErrorCode,
+  type SiftFidelityReport,
   type SiftFormatFilter,
   type SiftHistoryEntry,
+  type SiftIntegrityStatus,
   type SiftNaming,
   type SiftOptions,
   type SiftPlan,
   type SiftQuality,
+  type SiftQualityStatus,
+  type SiftWarning,
 } from './sift';
-import { downloadClip, ensureSiftEngine, resolveClip, retrySiftEngine, siftEngineStatus, subscribeSiftEngine, verifyBlobSha256 } from './siftEngine';
+import {
+  downloadClip,
+  downloadSourceFidelity,
+  ensureSiftEngine,
+  resolveClip,
+  retrySiftEngine,
+  siftEngineStatus,
+  subscribeSiftEngine,
+  verifyBlobSha256,
+} from './siftEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
 // Memakai kelas `chop-*` karena Sift satu keluarga dengan Chop (Media Tools): kartu, segmen, dan daftar yang sama.
@@ -47,6 +61,10 @@ interface SavedItem {
   status: SiftDownloadStatus;
   opts: SiftOptions;
   selectedPhotos?: number[];
+  qualityStatus?: SiftQualityStatus;
+  integrityStatus?: SiftIntegrityStatus;
+  warnings?: SiftWarning[];
+  fidelity?: SiftFidelityReport;
 }
 
 interface PreviewState {
@@ -87,7 +105,8 @@ const COPY = {
     qualities: [
       { id: 'nowm', label: 'Standard' },
       { id: 'hd', label: 'HD' },
-      { id: 'wm', label: 'Watermark' },
+      { id: 'source', label: 'Source' },
+      { id: 'wm', label: 'WM' },
     ],
     includeAudio: 'Include audio',
     withAudioMeta: '+ audio',
@@ -108,6 +127,7 @@ const COPY = {
     preview: 'Preview',
     previewing: 'Loading…',
     lookup: 'Looking up…',
+    inspecting: 'Checking source…',
     downloading: (pct: number | null, loaded: string) => (pct === null ? `Downloading ${loaded}…` : `Downloading ${pct}%`),
     cancel: 'Cancel',
     progressAria: 'Download progress',
@@ -118,6 +138,12 @@ const COPY = {
     photoAlt: (n: number) => `Photo ${n}`,
     stale: 'Outdated',
     pendingQuality: 'Quality pending',
+    sourceVerified: 'Source Verified',
+    integrityFailed: 'Integrity failed',
+    qualityDetails: 'Quality details',
+    sourceReused: 'SOURCE_REUSED',
+    sourceReusedNote: 'SOURCE_REUSED · Verified copy reused without re-downloading.',
+    candidatesChecked: (n: number) => `Candidates: ${n}`,
     previouslySaved: 'Saved before',
     reused: 'Reused',
     saved: 'Saved',
@@ -175,7 +201,8 @@ const COPY = {
     qualities: [
       { id: 'nowm', label: 'Standar' },
       { id: 'hd', label: 'HD' },
-      { id: 'wm', label: 'Watermark' },
+      { id: 'source', label: 'Source' },
+      { id: 'wm', label: 'WM' },
     ],
     includeAudio: 'Sertakan audio',
     withAudioMeta: '+ audio',
@@ -196,6 +223,7 @@ const COPY = {
     preview: 'Pratinjau',
     previewing: 'Memuat…',
     lookup: 'Mencari…',
+    inspecting: 'Memeriksa sumber…',
     downloading: (pct: number | null, loaded: string) => (pct === null ? `Mengunduh ${loaded}…` : `Mengunduh ${pct}%`),
     cancel: 'Batal',
     progressAria: 'Progres unduhan',
@@ -206,6 +234,12 @@ const COPY = {
     photoAlt: (n: number) => `Foto ${n}`,
     stale: 'Kedaluwarsa',
     pendingQuality: 'Kualitas pending',
+    sourceVerified: 'Source Verified',
+    integrityFailed: 'Integritas gagal',
+    qualityDetails: 'Detail kualitas',
+    sourceReused: 'SOURCE_REUSED',
+    sourceReusedNote: 'SOURCE_REUSED · Salinan terverifikasi dipakai ulang tanpa unduh ulang.',
+    candidatesChecked: (n: number) => `Kandidat: ${n}`,
     previouslySaved: 'Pernah disimpan',
     reused: 'Digunakan ulang',
     saved: 'Tersimpan',
@@ -357,7 +391,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       const plan = snapshotFresh ? preview.plan : await resolveClip(targetInput, activeOpts, ctl.signal);
       const isDirectRetry = !!overrideSelection || !!overrideInput;
 
-      // Basalt 1.3.0: membuka galeri dulu saat pengguna langsung klik Simpan pada postingan multi-foto
+      // Basalt 1.4.0: membuka galeri dulu saat pengguna langsung klik Simpan pada postingan multi-foto
       if (!isDirectRetry && !snapshotFresh && plan.format === 'photo' && plan.photos.length > 1) {
         setPreview({ plan, key, createdAt: nowMs() });
         setSelectedPhotos(plan.photos.map((p) => p.index));
@@ -383,29 +417,48 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         return;
       }
 
+      const isSourceMode = plan.format === 'mp4' && activeOpts.quality === 'source';
+
       if (activeOpts.duplicate !== 'keep') {
         const existing = findReusableSessionItem(plan.video_id, plan.media_type, activeOpts, chosenIndices);
         if (existing) {
           const verified = await verifyBlobSha256(existing.blob, existing.sha256);
           if (verified) {
             triggerDownload(existing.blob, existing.filename);
-            setItems((prev) => [
-              { ...existing, id: ++seq.current, status: 'reused' as const },
-              ...prev.filter((it) => it.id !== existing.id),
-            ].slice(0, SESSION_LIMIT));
+            const reuseWarnings: SiftWarning[] = isSourceMode
+              ? Array.from(new Set([...(existing.warnings ?? []), 'SOURCE_REUSED' as const]))
+              : [...(existing.warnings ?? [])];
+            setItems((prev) =>
+              [
+                { ...existing, id: ++seq.current, status: 'reused' as const, warnings: reuseWarnings },
+                ...prev.filter((it) => it.id !== existing.id),
+              ].slice(0, SESSION_LIMIT),
+            );
             return;
+          }
+          if (isSourceMode) {
+            persistHistory(
+              history.map((h) => (h.id === existing.historyId ? { ...h, integrity_status: 'failed' as const } : h)),
+            );
           }
         }
       }
 
       setPhase('download');
       setProgress({ loaded: 0, total: plan.size });
-      const result = await downloadClip(
-        plan,
-        (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
-        ctl.signal,
-        chosenIndices,
-      );
+      const result = isSourceMode
+        ? await downloadSourceFidelity(
+            plan,
+            (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
+            ctl.signal,
+            lang,
+          )
+        : await downloadClip(
+            plan,
+            (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
+            ctl.signal,
+            chosenIndices,
+          );
 
       if (activeOpts.duplicate === 'auto') {
         const match = items.find(
@@ -414,14 +467,20 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             it.plan.video_id === plan.video_id &&
             it.plan.format === plan.format &&
             it.plan.with_audio === plan.with_audio &&
-            (plan.format !== 'photo' || sameSelection(it.selectedPhotos, chosenIndices)),
+            (plan.format !== 'photo' || sameSelection(it.selectedPhotos, chosenIndices)) &&
+            (!isSourceMode || it.integrityStatus === 'source_verified'),
         );
         if (match) {
           triggerDownload(match.blob, match.filename);
-          setItems((prev) => [
-            { ...match, id: ++seq.current, status: 'reused' as const },
-            ...prev.filter((it) => it.id !== match.id),
-          ].slice(0, SESSION_LIMIT));
+          const reuseWarnings: SiftWarning[] = isSourceMode
+            ? Array.from(new Set([...(match.warnings ?? []), 'SOURCE_REUSED' as const]))
+            : [...(match.warnings ?? [])];
+          setItems((prev) =>
+            [
+              { ...match, id: ++seq.current, status: 'reused' as const, warnings: reuseWarnings },
+              ...prev.filter((it) => it.id !== match.id),
+            ].slice(0, SESSION_LIMIT),
+          );
           return;
         }
       }
@@ -429,26 +488,34 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       const takenNames = [...history.map((h) => h.filename), ...items.map((it) => it.filename)];
       const filename = activeOpts.duplicate === 'keep' ? nextKeepFilename(result.filename, takenNames) : result.filename;
       const historyId = nextHistoryId(history);
+      const effectivePlan: SiftPlan = result.selectedVariant ? { ...plan, variant: result.selectedVariant } : plan;
       const entry: SiftHistoryEntry = {
         id: historyId,
-        media_id: plan.video_id,
-        canonical_url: plan.canonical_url,
-        title: plan.title,
-        author: plan.author,
-        media_type: plan.media_type,
-        format: plan.format,
-        variant: plan.variant,
+        media_id: effectivePlan.video_id,
+        canonical_url: effectivePlan.canonical_url,
+        title: effectivePlan.title,
+        author: effectivePlan.author,
+        media_type: effectivePlan.media_type,
+        format: effectivePlan.format,
+        variant: effectivePlan.variant,
         filename,
         bytes: result.blob.size,
         sha256: result.sha256,
         content_sha256: result.contentSha256,
-        photo_count: chosenIndices ? chosenIndices.length : plan.photos.length,
-        ...(plan.format === 'photo' ? { photo_total: plan.photos.length, selected_photos: chosenIndices } : {}),
-        with_audio: plan.with_audio,
+        photo_count: chosenIndices ? chosenIndices.length : effectivePlan.photos.length,
+        ...(effectivePlan.format === 'photo' ? { photo_total: effectivePlan.photos.length, selected_photos: chosenIndices } : {}),
+        with_audio: effectivePlan.with_audio,
         quality: activeOpts.quality,
+        quality_requested: activeOpts.quality,
+        ...(result.qualityStatus ? { quality_status: result.qualityStatus } : {}),
+        ...(result.integrityStatus ? { integrity_status: result.integrityStatus } : {}),
+        ...(result.fidelityScanStatus ? { fidelity_scan_status: result.fidelityScanStatus } : {}),
+        ...(result.originalStatus ? { original_status: result.originalStatus } : {}),
+        ...(result.warnings && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+        ...(result.fidelity ? { fidelity: result.fidelity } : {}),
         naming: activeOpts.naming,
-        duration_s: plan.duration_s,
-        cover_url: plan.cover_url,
+        duration_s: effectivePlan.duration_s,
+        cover_url: effectivePlan.cover_url,
         created_at: new Date().toISOString(),
         files: result.members,
       };
@@ -459,7 +526,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           {
             id: ++seq.current,
             historyId,
-            plan,
+            plan: effectivePlan,
             blob: result.blob,
             filename,
             sha256: result.sha256,
@@ -467,6 +534,10 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             status: 'downloaded' as const,
             opts: activeOpts,
             selectedPhotos: chosenIndices,
+            qualityStatus: result.qualityStatus,
+            integrityStatus: result.integrityStatus,
+            warnings: result.warnings,
+            fidelity: result.fidelity,
           },
           ...prev,
         ].slice(0, SESSION_LIMIT),
@@ -495,6 +566,9 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     setVerifyMap((m) => ({ ...m, [entry.id]: 'checking' }));
     const ok = await verifyBlobSha256(live.blob, entry.sha256);
     setVerifyMap((m) => ({ ...m, [entry.id]: ok ? 'ok' : 'mismatch' }));
+    if (!ok) {
+      persistHistory(history.map((h) => (h.id === entry.id ? { ...h, integrity_status: 'failed' as const } : h)));
+    }
   };
 
   const loadEntryToForm = (entry: SiftHistoryEntry) => {
@@ -858,9 +932,48 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                             <span className="chop-item-name" title={item.filename}>
                               {name}
                             </span>
+                            {item.integrityStatus === 'source_verified' && (
+                              <span className="sift-badge is-verified">{copy.sourceVerified}</span>
+                            )}
+                            {item.integrityStatus === 'failed' && (
+                              <span className="sift-badge is-warn">{copy.integrityFailed}</span>
+                            )}
                             {item.status === 'reused' && <span className="sift-badge">{copy.reused}</span>}
                           </div>
                           <span className="chop-item-meta">{meta.join(' · ')}</span>
+                          {item.fidelity && (
+                            <span className="sift-mono">{formatFidelitySummary(item.fidelity.video)}</span>
+                          )}
+                          {item.warnings?.includes('SOURCE_REUSED') && (
+                            <span className="sift-fidelity-note">{copy.sourceReusedNote}</span>
+                          )}
+                          {item.fidelity && (
+                            <details className="sift-fidelity-details">
+                              <summary>{copy.qualityDetails}</summary>
+                              <div className="sift-fidelity-body">
+                                <span className="sift-fidelity-reason">{item.fidelity.selection_reason}</span>
+                                <span className="sift-mono">
+                                  {copy.candidatesChecked(item.fidelity.candidates.length)} · SHA-256 {formatShortHash(item.sha256)}
+                                </span>
+                                {item.warnings && item.warnings.filter((w) => w !== 'SOURCE_REUSED').length > 0 && (
+                                  <span className="sift-mono sift-fidelity-warn">
+                                    {item.warnings.filter((w) => w !== 'SOURCE_REUSED').join(' · ')}
+                                  </span>
+                                )}
+                                <ul className="sift-members">
+                                  {item.fidelity.candidates.map((c, idx) => (
+                                    <li key={`${c.variant}-${idx}`}>
+                                      {c.variant} · {c.status}
+                                      {c.width && c.height ? ` · ${c.width}×${c.height}` : ''}
+                                      {c.fps ? ` · ${Math.round(c.fps * 100) / 100}fps` : ''}
+                                      {c.codec ? ` · ${c.codec.toUpperCase()}` : ''}
+                                      {c.error ? ` · ${c.error}` : ''}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            </details>
+                          )}
                         </div>
                         <div className="chop-item-actions sift-row-actions">
                           <button
@@ -942,6 +1055,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                   const meta = [
                     entry.author ? `@${entry.author}` : '',
                     entry.format.toUpperCase(),
+                    entry.quality === 'source' ? 'SOURCE' : '',
                     rangeMeta,
                     entry.bytes ? formatBytes(entry.bytes) : '',
                     formatHistoryDate(entry.created_at, lang),
@@ -954,6 +1068,12 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                             <span className="chop-item-name" title={entry.filename}>
                               {name}
                             </span>
+                            {entry.integrity_status === 'source_verified' && (
+                              <span className="sift-badge is-verified">{copy.sourceVerified}</span>
+                            )}
+                            {entry.integrity_status === 'failed' && (
+                              <span className="sift-badge is-warn">{copy.integrityFailed}</span>
+                            )}
                             <span className={`sift-badge${live ? '' : ' is-muted'}`}>{live ? copy.inSession : copy.earlier}</span>
                           </div>
                           <span className="chop-item-meta">{meta.join(' · ')}</span>
@@ -973,6 +1093,31 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                         <div className="sift-hist-detail">
                           <span className="sift-mono">{entry.filename}</span>
                           <span className="sift-mono">SHA-256 · {formatShortHash(entry.sha256)}</span>
+                          {entry.fidelity && (
+                            <>
+                              <span className="sift-mono">{formatFidelitySummary(entry.fidelity.video)}</span>
+                              <details className="sift-fidelity-details">
+                                <summary>{copy.qualityDetails}</summary>
+                                <div className="sift-fidelity-body">
+                                  <span className="sift-fidelity-reason">{entry.fidelity.selection_reason}</span>
+                                  {entry.warnings && entry.warnings.length > 0 && (
+                                    <span className="sift-mono sift-fidelity-warn">{entry.warnings.join(' · ')}</span>
+                                  )}
+                                  <ul className="sift-members">
+                                    {entry.fidelity.candidates.map((c, idx) => (
+                                      <li key={`${c.variant}-${idx}`}>
+                                        {c.variant} · {c.status}
+                                        {c.width && c.height ? ` · ${c.width}×${c.height}` : ''}
+                                        {c.fps ? ` · ${Math.round(c.fps * 100) / 100}fps` : ''}
+                                        {c.codec ? ` · ${c.codec.toUpperCase()}` : ''}
+                                        {c.error ? ` · ${c.error}` : ''}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              </details>
+                            </>
+                          )}
                           {entry.files.length > 0 && (
                             <ul className="sift-members">
                               {entry.files.map((m) => (

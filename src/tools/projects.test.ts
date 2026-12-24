@@ -181,7 +181,7 @@ test('Media Tools subfolder nests inside Python Tools and holds Chop and Sift', 
   expect(runnableById('sift')).toEqual({
     id: 'sift',
     name: 'Sift',
-    version: 'Basalt 1.3.0',
+    version: 'Basalt 1.4.0',
     tagline: 'Save a public TikTok video, photo post, or audio.',
     folder: 'tools',
     subfolder: 'media',
@@ -195,7 +195,7 @@ test('each tool and catalog project carries its official named version', () => {
     ['calculator', 'Sigma 0.1.0'],
     ['ideavault', 'Neuron 1.5'],
     ['chop', 'Slice 2.0-beta.1'],
-    ['sift', 'Basalt 1.3.0'],
+    ['sift', 'Basalt 1.4.0'],
     ['vertex', 'Vector 0.1.0'],
   ]);
   expect(projects.map((p) => [p.id, p.version])).toEqual([
@@ -203,6 +203,6 @@ test('each tool and catalog project carries its official named version', () => {
     ['ideavault', 'Neuron 1.5'],
     ['calculator', 'Sigma 0.1.0'],
     ['chop', 'Slice 2.0-beta.1'],
-    ['sift', 'Basalt 1.3.0'],
+    ['sift', 'Basalt 1.4.0'],
   ]);
 });

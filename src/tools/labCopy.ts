@@ -200,15 +200,15 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     subfolders: {
       media: {
         name: 'Alat Media',
-        tagline: 'Ubah ukuran gambar, beri tanda air, dan simpan klip TikTok.',
+        tagline: 'Ubah ukuran gambar, pasang watermark, dan unduh klip TikTok.',
       },
     },
     runnableTaglines: {
-      localkey: 'Buat kata sandi dan frasa sandi secara offline.',
-      calculator: 'Kalkulator ilmiah berbasis Python.',
-      ideavault: 'Catat ide cepat lalu ubah jadi Markdown.',
-      chop: 'Kompresi WebP adaptif, ubah ukuran, dan tanda air.',
-      sift: 'Simpan video, foto, atau audio TikTok publik.',
+      localkey: 'Buat password dan frasa sandi offline.',
+      calculator: 'Kalkulator ilmiah dengan Python.',
+      ideavault: 'Tulis ide cepat lalu rapikan jadi Markdown.',
+      chop: 'Kompres WebP adaptif, ubah ukuran, dan pasang watermark.',
+      sift: 'Unduh video, foto, atau audio TikTok publik.',
       vertex: 'Simulasi harga tiket dan risiko overbooking.',
     },
     pillars: {
@@ -218,13 +218,13 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     },
     projectItems: {
       localkey: {
-        tagline: 'Buat kata sandi kuat dan frasa sandi EFF secara offline.',
-        summary: 'Merencanakan entropi presisi dan membuat sandi acak atau frasa sandi EFF langsung di browser.',
+        tagline: 'Buat password kuat dan frasa sandi EFF offline.',
+        summary: 'Hitung entropi secara presisi dan buat password acak atau frasa sandi EFF langsung di browser.',
         domain: 'Keamanan',
         format: 'CLI & Web',
       },
       ideavault: {
-        tagline: 'Catat ide cepat lalu ubah jadi catatan Markdown.',
+        tagline: 'Catat ide cepat lalu rapikan jadi Markdown.',
         summary: 'Tulis atau dikte ide mentah, simpan lokal di perangkat, lalu ubah jadi catatan Markdown dan peta pikiran.',
         domain: 'Catatan',
         format: 'CLI & Web',
@@ -236,14 +236,14 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         format: 'Library & Web',
       },
       chop: {
-        tagline: 'Kompresi WebP adaptif, ubah ukuran, dan tanda air.',
-        summary: 'Mengompres JPG, PNG, BMP, dan WebP langsung di perangkat dengan mode Visual terverifikasi, Lossless, atau Manual, plus tanda air teks atau PNG.',
+        tagline: 'Kompres WebP adaptif, ubah ukuran, dan pasang watermark.',
+        summary: 'Kompres JPG, PNG, BMP, dan WebP di perangkatmu dengan mode Visual terverifikasi, Lossless, atau Manual, plus watermark teks atau PNG.',
         domain: 'Gambar',
         format: 'CLI & Web',
       },
       sift: {
-        tagline: 'Simpan video, foto, atau audio TikTok publik.',
-        summary: 'Menyimpan video (MP4), album foto (gambar atau ZIP dengan audio opsional), atau suara asli (MP3) TikTok publik langsung dari browser.',
+        tagline: 'Unduh video, foto, atau audio TikTok publik.',
+        summary: 'Unduh video (MP4), album foto (gambar atau ZIP dengan audio opsional), atau audio asli (MP3) TikTok publik langsung di browser.',
         domain: 'Media',
         format: 'CLI & Web',
       },
@@ -260,13 +260,13 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     },
     clock: {
       ariaLabel: 'Jam',
-      eyebrow: 'Waktuku sekarang:',
+      eyebrow: 'Jamku sekarang:',
       switchZone: 'Ganti zona waktu',
       switchZoneSr: (zone) => `. Ganti zona waktu, sekarang ${zone}`,
     },
     dock: {
-      ariaLabel: 'Dok aplikasi',
-      restore: (label) => `Pulihkan ${label}`,
+      ariaLabel: 'Dock aplikasi',
+      restore: (label) => `Buka lagi ${label}`,
     },
     zoneNav: {
       left: 'Geser ke kiri',
@@ -281,8 +281,8 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     window: {
       loading: (name) => `Memuat ${name}…`,
       reset: 'Atur ulang',
-      minimize: (title) => `Kecilkan ${title}`,
-      minimizeTitle: 'Kecilkan (Esc)',
+      minimize: (title) => `Perkecil ${title}`,
+      minimizeTitle: 'Perkecil (Esc)',
       close: (title) => `Tutup ${title}`,
       closeTitle: 'Tutup',
       presetAria: (title) => `Preset ${title}`,

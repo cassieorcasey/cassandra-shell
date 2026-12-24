@@ -19,7 +19,7 @@ const LABELS: Record<HomeLang, Record<WorkerState, string> & { retry: string; re
     retryTitle: 'Failed to load. Click to retry.',
   },
   id: {
-    idle: 'Siaga',
+    idle: 'Menunggu',
     loading: 'Memuat',
     ready: 'Siap',
     error: 'Gagal',

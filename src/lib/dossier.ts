@@ -22,11 +22,11 @@ export const DOSSIER_SPECS: readonly DossierSpec[] = [
 ];
 
 export const DOSSIER_PROFILE = {
-  eyebrow: 'Cassandra Su Karpathy / Applied Science Notes',
-  eyebrowName: 'Cassandra Su Karpathy',
+  eyebrow: 'Cassandra Karpathy / Applied Science Notes',
+  eyebrowName: 'Cassandra Karpathy',
   eyebrowNote: 'Applied Science Notes',
   lead: 'A personal suite of offline-first Python and TypeScript tools, turning math foundations and decision modeling into working software.',
-  name: 'Cassandra Su Karpathy',
+  name: 'Cassandra Karpathy',
   role: 'Applied science student',
   bio: 'I study applied science and build small browser tools in Python and TypeScript around math foundations, statistical modeling, and decision logic. Every tool runs locally in the browser without a backend.',
   focusAreas: ['Statistical Modeling', 'Decision Intelligence', 'Pricing & Risk', 'Optimization'] as const,

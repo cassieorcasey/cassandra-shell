@@ -132,7 +132,7 @@ export function CommandPalette({
         title: lang === 'id' ? 'Buka Lab' : 'Open Lab',
         subtitle:
           lang === 'id'
-            ? 'Buka desktop penuh dengan jendela alat Python & model'
+            ? 'Masuk ke ruang kerja berisi jendela alat Python & model'
             : 'Launch the desktop workspace with floating windows',
         keywords: 'lab workspace tools desktop os ruang',
         shortcut: '↗',
@@ -148,7 +148,7 @@ export function CommandPalette({
           title: lang === 'id' ? 'Tentang Cassandra' : 'About Cassandra',
           subtitle:
             lang === 'id'
-              ? 'Cerita singkat, topik yang dipelajari & cara kerjanya'
+              ? 'Cerita singkat, topik belajar & cara kerja alat ini'
               : 'Short story, topics & how these tools work',
           keywords: 'about profile bio cassandra dossier kenalan profil',
           run: () => {
@@ -164,7 +164,7 @@ export function CommandPalette({
         title: lang === 'id' ? 'Kembali ke Beranda' : 'Return to Editorial Index',
         subtitle:
           lang === 'id'
-            ? 'Halaman utama, uji coba interaktif & catatan'
+            ? 'Halaman utama, simulasi interaktif & catatan'
             : 'Paper & Ink front page, showcase & notes',
         keywords: 'home index editorial notes front beranda',
         shortcut: '←',
@@ -177,10 +177,10 @@ export function CommandPalette({
         list.push({
           id: 'nav-projects-win',
           group: 'Navigation',
-          title: lang === 'id' ? 'Jendela Direktori Proyek' : 'Projects Directory Window',
+          title: lang === 'id' ? 'Daftar Proyek' : 'Projects Directory Window',
           subtitle:
             lang === 'id'
-              ? 'Lihat README, versi & perintah pemasangan'
+              ? 'Baca README, versi & perintah pasang'
               : 'Browse READMEs, versions & install snippets',
           keywords: 'projects readme catalog directory proyek',
           run: () => {
@@ -255,7 +255,7 @@ export function CommandPalette({
                 onKeyDown={onInputKeyDown}
                 placeholder={
                   lang === 'id'
-                    ? 'Cari alat, catatan, atau lompat ke Lab…'
+                    ? 'Cari alat, catatan, atau buka Lab…'
                     : 'Search tools, notes, or jump to Lab…'
                 }
                 aria-label={lang === 'id' ? 'Cari alat dan catatan' : 'Search tools and notes'}

@@ -98,7 +98,6 @@ export function SuiteHome({
             reduced={reduced}
             onOpenAbout={onOpenAbout}
             onExploreTools={exploreTools}
-            onSelectDeskTool={selectFromDossier}
           />
         </div>
       </section>

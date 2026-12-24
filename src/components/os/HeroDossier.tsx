@@ -1,5 +1,15 @@
-import { getHomeCopy, type HomeLang, type StageToolId } from '../../lib/homeCopy';
-import { ProjectTile } from '../../tools/ProjectTile';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  DESK_COMMITS_URL,
+  DESK_POLL_MS,
+  FALLBACK_DESK_COMMITS,
+  formatRelativeTime,
+  parseGitHubCommits,
+  type DeskCommitItem,
+  type DeskFeedStatus,
+} from '../../lib/deskActivity';
+import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
+import { Glyph, ProjectTile } from '../../tools/ProjectTile';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
@@ -8,7 +18,56 @@ interface Props {
   reduced: boolean;
   onOpenAbout: (trigger: HTMLButtonElement | null) => void;
   onExploreTools: () => void;
-  onSelectDeskTool: (id: StageToolId) => void;
+}
+
+const FEED_LABELS: Record<
+  HomeLang,
+  {
+    live: string;
+    loading: string;
+    snapshot: string;
+    refresh: string;
+    viewAll: string;
+  }
+> = {
+  en: {
+    live: 'Live from GitHub',
+    loading: 'Syncing with GitHub',
+    snapshot: 'Latest saved snapshot',
+    refresh: 'Refresh',
+    viewAll: 'History',
+  },
+  id: {
+    live: 'Terhubung ke GitHub',
+    loading: 'Memuat dari GitHub',
+    snapshot: 'Catatan tersimpan',
+    refresh: 'Muat ulang',
+    viewAll: 'Riwayat',
+  },
+};
+
+function RepoTile() {
+  return (
+    <span className="app-tile project-tile" data-app="projects" style={{ '--tile': '38px' } as React.CSSProperties} aria-hidden>
+      <Glyph
+        kind="projects"
+        size={48}
+        body={
+          <>
+            <rect className="glyph-back" x="10.5" y="6" width="27" height="21" rx="5.2" />
+            <rect className="glyph-mid" x="7.5" y="12" width="33" height="22.5" rx="6" />
+            <rect x="5.2" y="18.8" width="37.6" height="23.2" rx="6.8" fill="currentColor" />
+          </>
+        }
+        holes={
+          <>
+            <rect x="12.8" y="26.2" width="15" height="3.6" rx="1.8" stroke="none" />
+            <rect x="12.8" y="32.6" width="9.8" height="3.6" rx="1.8" stroke="none" />
+          </>
+        }
+      />
+    </span>
+  );
 }
 
 export function HeroDossier({
@@ -17,9 +76,80 @@ export function HeroDossier({
   reduced,
   onOpenAbout,
   onExploreTools,
-  onSelectDeskTool,
 }: Props) {
   const copy = getHomeCopy(lang);
+  const feedCopy = FEED_LABELS[lang];
+
+  const [commits, setCommits] = useState<readonly DeskCommitItem[]>(FALLBACK_DESK_COMMITS);
+  const [status, setStatus] = useState<DeskFeedStatus>('loading');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [tick, setTick] = useState(0);
+
+  const triggerRefresh = useCallback(() => {
+    setStatus('loading');
+    setTick((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    const load = async () => {
+      try {
+        const res = await fetch(DESK_COMMITS_URL, {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json: unknown = await res.json();
+        const next = parseGitHubCommits(json, 2);
+        if (!active) return;
+        if (next.length > 0) {
+          setCommits(next);
+          setStatus('live');
+          setNowMs(Date.now());
+        } else {
+          setStatus('snapshot');
+        }
+      } catch {
+        if (!active || controller.signal.aborted) return;
+        setStatus('snapshot');
+        setNowMs(Date.now());
+      }
+    };
+
+    void load();
+
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void load();
+      }
+    }, DESK_POLL_MS);
+
+    const clockTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+      }
+    }, 60_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(pollTimer);
+      window.clearInterval(clockTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [tick]);
+
+  const statusLabel = status === 'live' ? feedCopy.live : status === 'loading' ? feedCopy.loading : feedCopy.snapshot;
 
   return (
     <div className="hero-grid">
@@ -63,31 +193,56 @@ export function HeroDossier({
       </div>
 
       <aside className="hero-desk-card" aria-label={copy.hero.tinkeringLabel}>
-        <p className="hero-desk-label">{copy.hero.tinkeringLabel}</p>
-        <ul className="hero-desk-list">
-          {copy.hero.tinkeringItems.map((item) => {
-            const stageId: StageToolId =
-              item.projectId === 'vertex' || item.projectId === 'localkey' || item.projectId === 'ideavault'
-                ? item.projectId
-                : 'vertex';
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="hero-desk-item"
-                  onClick={() => onSelectDeskTool(stageId)}
-                >
-                  <ProjectTile id={item.projectId} size={38} />
-                  <span className="hero-desk-copy">
-                    <strong className="hero-desk-title">{item.title}</strong>
-                    <span className="hero-desk-note">{item.note}</span>
+        <div className="hero-desk-head">
+          <p className="hero-desk-label">{copy.hero.tinkeringLabel}</p>
+          <button
+            type="button"
+            className="hero-desk-refresh"
+            onClick={triggerRefresh}
+            disabled={status === 'loading'}
+            aria-label={feedCopy.refresh}
+          >
+            {feedCopy.refresh}
+          </button>
+        </div>
+
+        <ul className="hero-desk-list" aria-live="polite">
+          {commits.map((item) => (
+            <li key={item.sha}>
+              <a
+                className="hero-desk-item"
+                href={item.url}
+                target="_blank"
+                rel="noopener"
+              >
+                {item.projectId ? <ProjectTile id={item.projectId} size={38} /> : <RepoTile />}
+                <span className="hero-desk-copy">
+                  <strong className="hero-desk-title">{item.message}</strong>
+                  <span className="hero-desk-meta">
+                    <span>{item.shortSha}</span>
+                    <span aria-hidden>·</span>
+                    <span>{formatRelativeTime(item.dateIso, nowMs, lang)}</span>
                   </span>
-                </button>
-              </li>
-            );
-          })}
+                </span>
+              </a>
+            </li>
+          ))}
         </ul>
-        <p className="hero-desk-foot">{copy.about.craftRows[2]?.value}</p>
+
+        <div className="hero-desk-foot-row">
+          <span className="hero-desk-status" data-status={status}>
+            <span className="hero-desk-dot" aria-hidden />
+            <span>{statusLabel}</span>
+          </span>
+          <a
+            className="hero-desk-history"
+            href="https://github.com/cassieorcasey/csOS/commits/main"
+            target="_blank"
+            rel="noopener"
+          >
+            {feedCopy.viewAll}
+          </a>
+        </div>
       </aside>
     </div>
   );

@@ -3,6 +3,7 @@ import { Icon } from '../components/ui/Icon';
 import type { HomeLang } from '../lib/homeCopy';
 import { formatBytes } from './chop';
 import {
+  avSyncLabel,
   DEFAULTS,
   filterHistory,
   formatDuration,
@@ -10,6 +11,7 @@ import {
   formatHistoryDate,
   formatSelectionRange,
   formatShortHash,
+  formatTransferSummary,
   GALLERY_TTL_MS,
   matchesHistoryEntry,
   MAX_HISTORY,
@@ -22,11 +24,14 @@ import {
   SiftFailure,
   variantLabel,
   writeHistory,
+  type SiftAvSync,
+  type SiftCandidateAlias,
   type SiftDownloadStatus,
   type SiftDuplicatePolicy,
   type SiftErrorCode,
   type SiftFidelityReport,
   type SiftFormatFilter,
+  type SiftFrameIntegrity,
   type SiftHistoryEntry,
   type SiftIntegrityStatus,
   type SiftNaming,
@@ -34,17 +39,23 @@ import {
   type SiftPlan,
   type SiftQuality,
   type SiftQualityStatus,
+  type SiftSelectionMode,
+  type SiftTimeline,
+  type SiftTransferStats,
   type SiftWarning,
 } from './sift';
 import {
+  buildComparisonSession,
   downloadClip,
   downloadSourceFidelity,
   ensureSiftEngine,
+  finalizeComparisonSelection,
   resolveClip,
   retrySiftEngine,
   siftEngineStatus,
   subscribeSiftEngine,
   verifyBlobSha256,
+  type ComparisonSessionHandle,
 } from './siftEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
@@ -63,6 +74,14 @@ interface SavedItem {
   selectedPhotos?: number[];
   qualityStatus?: SiftQualityStatus;
   integrityStatus?: SiftIntegrityStatus;
+  selectionMode?: SiftSelectionMode;
+  selectedCandidateId?: string;
+  recommendedCandidateId?: string;
+  aliases?: SiftCandidateAlias[];
+  avSync?: SiftAvSync;
+  frameIntegrity?: SiftFrameIntegrity;
+  timeline?: SiftTimeline;
+  transfer?: SiftTransferStats;
   warnings?: SiftWarning[];
   fidelity?: SiftFidelityReport;
 }
@@ -73,7 +92,7 @@ interface PreviewState {
   createdAt: number;
 }
 
-type Phase = 'idle' | 'lookup' | 'preview' | 'download';
+type Phase = 'idle' | 'lookup' | 'preview' | 'download' | 'compare';
 type View = 'download' | 'history';
 type VerifyState = 'checking' | 'ok' | 'mismatch';
 
@@ -144,6 +163,19 @@ const COPY = {
     sourceReused: 'SOURCE_REUSED',
     sourceReusedNote: 'SOURCE_REUSED · Verified copy reused without re-downloading.',
     candidatesChecked: (n: number) => `Candidates: ${n}`,
+    resumeLabel: 'Resume MP4 transfers',
+    compare: 'Compare',
+    comparing: 'Comparing…',
+    compareTitle: 'Compare quality',
+    compareMeta: (id: string, mins: number) => `Post ${id} · ${mins} min`,
+    recommended: 'Recommended',
+    saveSelectedCandidate: 'Save selected',
+    manualSelection: 'Manual selection',
+    avTimingLabel: 'AV timing',
+    frameAuditLabel: 'Frame audit',
+    timelineGaps: (gaps: number, maxMs: number | null) =>
+      maxMs !== null ? `Gaps: ${gaps} (max ${maxMs} ms)` : `Gaps: ${gaps}`,
+    aliasLabel: 'Aliases',
     previouslySaved: 'Saved before',
     reused: 'Reused',
     saved: 'Saved',
@@ -240,6 +272,19 @@ const COPY = {
     sourceReused: 'SOURCE_REUSED',
     sourceReusedNote: 'SOURCE_REUSED · Salinan terverifikasi dipakai ulang tanpa unduh ulang.',
     candidatesChecked: (n: number) => `Kandidat: ${n}`,
+    resumeLabel: 'Resume transfer MP4',
+    compare: 'Bandingkan',
+    comparing: 'Membandingkan…',
+    compareTitle: 'Bandingkan kualitas',
+    compareMeta: (id: string, mins: number) => `Postingan ${id} · ${mins} mnt`,
+    recommended: 'Rekomendasi',
+    saveSelectedCandidate: 'Simpan pilihan',
+    manualSelection: 'Pilihan manual',
+    avTimingLabel: 'Timing AV',
+    frameAuditLabel: 'Audit frame',
+    timelineGaps: (gaps: number, maxMs: number | null) =>
+      maxMs !== null ? `Gap: ${gaps} (maks ${maxMs} ms)` : `Gap: ${gaps}`,
+    aliasLabel: 'Alias',
     previouslySaved: 'Pernah disimpan',
     reused: 'Digunakan ulang',
     saved: 'Tersimpan',
@@ -306,6 +351,8 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const [error, setError] = useState<SiftErrorCode | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [selectedPhotos, setSelectedPhotos] = useState<number[]>([]);
+  const [comparison, setComparison] = useState<{ handle: ComparisonSessionHandle; key: string } | null>(null);
+  const [chosenCandidate, setChosenCandidate] = useState('');
   const [items, setItems] = useState<SavedItem[]>([]);
   const [history, setHistory] = useState<SiftHistoryEntry[]>(() => readHistory());
   const [search, setSearch] = useState('');
@@ -331,6 +378,8 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
 
   const running = phase !== 'idle';
   const currentKey = previewOptionsKey(input, opts);
+  const compareKey = `${input.trim()}|${opts.format}|${opts.naming}`;
+  const comparisonActive = !!comparison && comparison.key === compareKey;
   const previewStale = !!preview && preview.key !== currentKey;
   const galleryActive = !!preview && !previewStale && preview.plan.format === 'photo' && preview.plan.photos.length > 1;
   const normalizedSelection = galleryActive ? normalizePhotoIndices(selectedPhotos, preview!.plan.photos.length) : [];
@@ -452,12 +501,14 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
             ctl.signal,
             lang,
+            activeOpts.resume ?? true,
           )
         : await downloadClip(
             plan,
             (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
             ctl.signal,
             chosenIndices,
+            activeOpts.resume ?? true,
           );
 
       if (activeOpts.duplicate === 'auto') {
@@ -485,69 +536,146 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
         }
       }
 
-      const takenNames = [...history.map((h) => h.filename), ...items.map((it) => it.filename)];
-      const filename = activeOpts.duplicate === 'keep' ? nextKeepFilename(result.filename, takenNames) : result.filename;
-      const historyId = nextHistoryId(history);
-      const effectivePlan: SiftPlan = result.selectedVariant ? { ...plan, variant: result.selectedVariant } : plan;
-      const entry: SiftHistoryEntry = {
-        id: historyId,
-        media_id: effectivePlan.video_id,
-        canonical_url: effectivePlan.canonical_url,
-        title: effectivePlan.title,
-        author: effectivePlan.author,
-        media_type: effectivePlan.media_type,
-        format: effectivePlan.format,
-        variant: effectivePlan.variant,
-        filename,
-        bytes: result.blob.size,
-        sha256: result.sha256,
-        content_sha256: result.contentSha256,
-        photo_count: chosenIndices ? chosenIndices.length : effectivePlan.photos.length,
-        ...(effectivePlan.format === 'photo' ? { photo_total: effectivePlan.photos.length, selected_photos: chosenIndices } : {}),
-        with_audio: effectivePlan.with_audio,
-        quality: activeOpts.quality,
-        quality_requested: activeOpts.quality,
-        ...(result.qualityStatus ? { quality_status: result.qualityStatus } : {}),
-        ...(result.integrityStatus ? { integrity_status: result.integrityStatus } : {}),
-        ...(result.fidelityScanStatus ? { fidelity_scan_status: result.fidelityScanStatus } : {}),
-        ...(result.originalStatus ? { original_status: result.originalStatus } : {}),
-        ...(result.warnings && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
-        ...(result.fidelity ? { fidelity: result.fidelity } : {}),
-        naming: activeOpts.naming,
-        duration_s: effectivePlan.duration_s,
-        cover_url: effectivePlan.cover_url,
-        created_at: new Date().toISOString(),
-        files: result.members,
-      };
-      triggerDownload(result.blob, filename);
-      persistHistory([entry, ...history]);
-      setItems((prev) =>
-        [
-          {
-            id: ++seq.current,
-            historyId,
-            plan: effectivePlan,
-            blob: result.blob,
-            filename,
-            sha256: result.sha256,
-            contentSha256: result.contentSha256,
-            status: 'downloaded' as const,
-            opts: activeOpts,
-            selectedPhotos: chosenIndices,
-            qualityStatus: result.qualityStatus,
-            integrityStatus: result.integrityStatus,
-            warnings: result.warnings,
-            fidelity: result.fidelity,
-          },
-          ...prev,
-        ].slice(0, SESSION_LIMIT),
-      );
+      recordSavedResult(plan, activeOpts, result, chosenIndices);
     } catch (err) {
       const code = err instanceof SiftFailure ? err.code : 'E_PROVIDER';
       if (code !== 'E_CANCELLED') setError(code);
     } finally {
       if (abortRef.current === ctl) abortRef.current = null;
       setPhase('idle');
+    }
+  };
+
+  const recordSavedResult = (
+    plan: SiftPlan,
+    activeOpts: SiftOptions,
+    result: Awaited<ReturnType<typeof downloadClip>>,
+    chosenIndices?: number[],
+  ) => {
+    const takenNames = [...history.map((h) => h.filename), ...items.map((it) => it.filename)];
+    const filename = activeOpts.duplicate === 'keep' ? nextKeepFilename(result.filename, takenNames) : result.filename;
+    const historyId = nextHistoryId(history);
+    const effectivePlan: SiftPlan = result.selectedVariant ? { ...plan, variant: result.selectedVariant } : plan;
+    const entry: SiftHistoryEntry = {
+      id: historyId,
+      media_id: effectivePlan.video_id,
+      canonical_url: effectivePlan.canonical_url,
+      title: effectivePlan.title,
+      author: effectivePlan.author,
+      media_type: effectivePlan.media_type,
+      format: effectivePlan.format,
+      variant: effectivePlan.variant,
+      filename,
+      bytes: result.blob.size,
+      sha256: result.sha256,
+      content_sha256: result.contentSha256,
+      photo_count: chosenIndices ? chosenIndices.length : effectivePlan.photos.length,
+      ...(effectivePlan.format === 'photo' ? { photo_total: effectivePlan.photos.length, selected_photos: chosenIndices } : {}),
+      with_audio: effectivePlan.with_audio,
+      quality: activeOpts.quality,
+      quality_requested: activeOpts.quality,
+      ...(result.qualityStatus ? { quality_status: result.qualityStatus } : {}),
+      ...(result.integrityStatus ? { integrity_status: result.integrityStatus } : {}),
+      ...(result.fidelityScanStatus ? { fidelity_scan_status: result.fidelityScanStatus } : {}),
+      ...(result.originalStatus ? { original_status: result.originalStatus } : {}),
+      ...(result.selectionMode ? { selection_mode: result.selectionMode } : {}),
+      ...(result.selectedCandidateId ? { selected_candidate_id: result.selectedCandidateId } : {}),
+      ...(result.recommendedCandidateId ? { recommended_candidate_id: result.recommendedCandidateId } : {}),
+      ...(result.aliases && result.aliases.length > 0 ? { aliases: result.aliases } : {}),
+      ...(result.avSync ? { av_sync: result.avSync } : {}),
+      ...(result.frameIntegrity ? { frame_integrity: result.frameIntegrity } : {}),
+      ...(result.timeline ? { timeline: result.timeline } : {}),
+      ...(result.transfer ? { transfer: result.transfer } : {}),
+      ...(result.warnings && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+      ...(result.fidelity ? { fidelity: result.fidelity } : {}),
+      naming: activeOpts.naming,
+      duration_s: effectivePlan.duration_s,
+      cover_url: effectivePlan.cover_url,
+      created_at: new Date().toISOString(),
+      files: result.members,
+    };
+    triggerDownload(result.blob, filename);
+    persistHistory([entry, ...history]);
+    setItems((prev) =>
+      [
+        {
+          id: ++seq.current,
+          historyId,
+          plan: effectivePlan,
+          blob: result.blob,
+          filename,
+          sha256: result.sha256,
+          contentSha256: result.contentSha256,
+          status: 'downloaded' as const,
+          opts: activeOpts,
+          selectedPhotos: chosenIndices,
+          qualityStatus: result.qualityStatus,
+          integrityStatus: result.integrityStatus,
+          selectionMode: result.selectionMode,
+          selectedCandidateId: result.selectedCandidateId,
+          recommendedCandidateId: result.recommendedCandidateId,
+          aliases: result.aliases,
+          avSync: result.avSync,
+          frameIntegrity: result.frameIntegrity,
+          timeline: result.timeline,
+          transfer: result.transfer,
+          warnings: result.warnings,
+          fidelity: result.fidelity,
+        },
+        ...prev,
+      ].slice(0, SESSION_LIMIT),
+    );
+  };
+
+  const runCompare = async () => {
+    if (!canRun) return;
+    const compareOpts: SiftOptions = { ...opts, format: 'mp4', quality: 'source' };
+    const ctl = new AbortController();
+    abortRef.current = ctl;
+    setError(null);
+    setPhase('compare');
+    setProgress({ loaded: 0, total: null });
+    try {
+      const plan = await resolveClip(input, compareOpts, ctl.signal);
+      const handle = await buildComparisonSession(
+        plan,
+        (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
+        ctl.signal,
+        compareOpts,
+        lang,
+      );
+      setComparison({ handle, key: compareKey });
+      setChosenCandidate(handle.session.recommended_id);
+      setPreview({ plan, key: previewOptionsKey(input, opts), createdAt: nowMs() });
+    } catch (err) {
+      const code = err instanceof SiftFailure ? err.code : 'E_PROVIDER';
+      if (code !== 'E_CANCELLED') setError(code);
+    } finally {
+      if (abortRef.current === ctl) abortRef.current = null;
+      setPhase('idle');
+    }
+  };
+
+  const cancelComparison = () => {
+    setComparison(null);
+    setChosenCandidate('');
+  };
+
+  const publishComparison = async () => {
+    if (!comparison || !chosenCandidate || running) return;
+    const compareOpts: SiftOptions = { ...opts, format: 'mp4', quality: 'source' };
+    try {
+      const result = await finalizeComparisonSelection(comparison.handle, chosenCandidate, lang);
+      recordSavedResult(comparison.handle.plan, compareOpts, result);
+      setComparison(null);
+      setChosenCandidate('');
+    } catch (err) {
+      const code = err instanceof SiftFailure ? err.code : 'E_COMPARISON_STALE';
+      setError(code);
+      if (code === 'E_COMPARISON_STALE') {
+        setComparison(null);
+        setChosenCandidate('');
+      }
     }
   };
 
@@ -579,8 +707,11 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       naming: entry.naming,
       withAudio: entry.with_audio,
       duplicate: 'auto',
+      resume: opts.resume ?? true,
     });
     setPreview(null);
+    setComparison(null);
+    setChosenCandidate('');
     setSelectedPhotos([]);
     setError(null);
     setView('download');
@@ -597,11 +728,13 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       ? copy.previewing
       : phase === 'lookup'
         ? copy.lookup
-        : phase === 'download'
-          ? copy.downloading(pct, formatBytes(progress.loaded))
-          : galleryActive
-            ? copy.saveSelected(normalizedSelection.length)
-            : copy.save[opts.format];
+        : phase === 'compare'
+          ? copy.comparing
+          : phase === 'download'
+            ? copy.downloading(pct, formatBytes(progress.loaded))
+            : galleryActive
+              ? copy.saveSelected(normalizedSelection.length)
+              : copy.save[opts.format];
 
   const previewMatches = preview
     ? history.filter((entry) =>
@@ -765,6 +898,18 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                       ))}
                     </div>
                   </div>
+                  {showQuality && (
+                    <label className="chop-row" htmlFor={`${uid}-resume`}>
+                      <span className="chop-label">{copy.resumeLabel}</span>
+                      <input
+                        id={`${uid}-resume`}
+                        type="checkbox"
+                        checked={opts.resume ?? true}
+                        disabled={running}
+                        onChange={(e) => setOpts((o) => ({ ...o, resume: e.target.checked }))}
+                      />
+                    </label>
+                  )}
                 </div>
               </details>
             </section>
@@ -780,9 +925,16 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                 {actionLabel}
               </button>
               {!running ? (
-                <button type="button" className="chop-dry" disabled={!canRun} onClick={() => void runPreview()}>
-                  {copy.preview}
-                </button>
+                <>
+                  <button type="button" className="chop-dry" disabled={!canRun} onClick={() => void runPreview()}>
+                    {copy.preview}
+                  </button>
+                  {showQuality && (
+                    <button type="button" className="chop-dry" disabled={!canRun} onClick={() => void runCompare()}>
+                      {copy.compare}
+                    </button>
+                  )}
+                </>
               ) : (
                 <button type="button" className="chop-dry" onClick={() => abortRef.current?.abort()}>
                   {copy.cancel}
@@ -801,6 +953,76 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
               >
                 <span style={{ width: `${pct ?? 100}%` }} />
               </div>
+            )}
+
+            {comparisonActive && comparison && (
+              <section className="sift-compare" aria-label={copy.compareTitle}>
+                <div className="sift-preview-head">
+                  <strong className="chop-item-name">{copy.compareTitle}</strong>
+                  <span className="sift-badge">
+                    {copy.compareMeta(
+                      comparison.handle.session.video_id,
+                      Math.max(1, Math.round((comparison.handle.session.expires_at - comparison.handle.session.created_at) / 60_000)),
+                    )}
+                  </span>
+                </div>
+                <span className="sift-fidelity-reason">{comparison.handle.session.recommendation_reason}</span>
+                {comparison.handle.session.warnings.length > 0 && (
+                  <span className="sift-mono sift-fidelity-warn">{comparison.handle.session.warnings.join(' · ')}</span>
+                )}
+                <div className="sift-compare-list" role="radiogroup" aria-label={copy.compareTitle}>
+                  {comparison.handle.session.candidates.map((cand) => {
+                    const ins = cand.inspection;
+                    const spec = ins ? formatFidelitySummary(ins.video) : '';
+                    const aliasText = cand.aliases.length > 1 ? cand.aliases.map((a) => a.variant).join(', ') : '';
+                    return (
+                      <label key={cand.candidate_id} className={`sift-compare-item${!cand.selectable ? ' is-disabled' : ''}`}>
+                        <input
+                          type="radio"
+                          name={`${uid}-candidate`}
+                          disabled={!cand.selectable || running}
+                          checked={chosenCandidate === cand.candidate_id}
+                          onChange={() => setChosenCandidate(cand.candidate_id)}
+                        />
+                        <div className="sift-compare-body">
+                          <div className="sift-preview-head">
+                            <strong>{variantLabel(cand.variant, lang)}</strong>
+                            {cand.recommended && <span className="sift-badge is-verified">{copy.recommended}</span>}
+                            {cand.error && <span className="sift-badge is-warn">{cand.error}</span>}
+                          </div>
+                          <span className="sift-mono">
+                            {[
+                              spec,
+                              cand.bytes ? formatBytes(cand.bytes) : '',
+                              cand.av_sync ? `${copy.avTimingLabel}: ${avSyncLabel(cand.av_sync.status, lang)}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                          {aliasText && (
+                            <span className="sift-mono">
+                              {copy.aliasLabel}: {aliasText}
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="sift-row-actions">
+                  <button
+                    type="button"
+                    className="chop-save"
+                    disabled={running || !chosenCandidate}
+                    onClick={() => void publishComparison()}
+                  >
+                    {copy.saveSelectedCandidate}
+                  </button>
+                  <button type="button" className="chop-btn is-ghost sift-mini-btn" disabled={running} onClick={cancelComparison}>
+                    {copy.cancel}
+                  </button>
+                </div>
+              </section>
             )}
 
             {preview && (
@@ -955,6 +1177,29 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                                 <span className="sift-mono">
                                   {copy.candidatesChecked(item.fidelity.candidates.length)} · SHA-256 {formatShortHash(item.sha256)}
                                 </span>
+                                {item.selectionMode === 'manual' && item.selectedCandidateId && (
+                                  <span className="sift-mono">
+                                    {copy.manualSelection} · {item.selectedCandidateId}
+                                  </span>
+                                )}
+                                {(item.avSync || item.frameIntegrity) && (
+                                  <span className="sift-mono">
+                                    {[
+                                      item.avSync ? `${copy.avTimingLabel}: ${avSyncLabel(item.avSync.status, lang)}` : '',
+                                      item.frameIntegrity ? `${copy.frameAuditLabel}: ${item.frameIntegrity.status}` : '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                )}
+                                {item.timeline && (
+                                  <span className="sift-mono">
+                                    {copy.timelineGaps(item.timeline.gap_count, item.timeline.max_gap_ms)}
+                                  </span>
+                                )}
+                                {item.transfer && (
+                                  <span className="sift-mono">{formatTransferSummary(item.transfer, formatBytes, lang)}</span>
+                                )}
                                 {item.warnings && item.warnings.filter((w) => w !== 'SOURCE_REUSED').length > 0 && (
                                   <span className="sift-mono sift-fidelity-warn">
                                     {item.warnings.filter((w) => w !== 'SOURCE_REUSED').join(' · ')}
@@ -1093,6 +1338,29 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                         <div className="sift-hist-detail">
                           <span className="sift-mono">{entry.filename}</span>
                           <span className="sift-mono">SHA-256 · {formatShortHash(entry.sha256)}</span>
+                          {entry.selection_mode === 'manual' && entry.selected_candidate_id && (
+                            <span className="sift-mono">
+                              {copy.manualSelection} · {entry.selected_candidate_id}
+                            </span>
+                          )}
+                          {(entry.av_sync || entry.frame_integrity) && (
+                            <span className="sift-mono">
+                              {[
+                                entry.av_sync ? `${copy.avTimingLabel}: ${avSyncLabel(entry.av_sync.status, lang)}` : '',
+                                entry.frame_integrity ? `${copy.frameAuditLabel}: ${entry.frame_integrity.status}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          )}
+                          {entry.timeline && (
+                            <span className="sift-mono">
+                              {copy.timelineGaps(entry.timeline.gap_count, entry.timeline.max_gap_ms)}
+                            </span>
+                          )}
+                          {entry.transfer && (
+                            <span className="sift-mono">{formatTransferSummary(entry.transfer, formatBytes, lang)}</span>
+                          )}
                           {entry.fidelity && (
                             <>
                               <span className="sift-mono">{formatFidelitySummary(entry.fidelity.video)}</span>

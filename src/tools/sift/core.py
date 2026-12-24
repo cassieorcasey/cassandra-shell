@@ -1,11 +1,12 @@
-"""Sift (Basalt 1.4.0) core for the browser.
+"""Sift (Basalt 1.5.0) core for the browser.
 
 Salinan ringan dari cassieorcasey/sift (paket `tkdl`): validasi URL TikTok (video,
 foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian
-dan kandidat Source Fidelity tanpa watermark, seleksi foto parsial, penamaan berkas,
-serta metadata pratinjau & deteksi duplikat. Jaringan (fetch TikWM + unduh CDN) dikerjakan
-JavaScript karena Pyodide tidak punya soket; yang di sini hanya aturan murni, tanpa
-`requests`, SQLite, atau FFmpeg. Semua jawaban berupa string JSON.
+dan kandidat Source Fidelity / manual comparison tanpa watermark, seleksi foto parsial,
+penamaan berkas, serta metadata pratinjau & deteksi duplikat. Jaringan (fetch TikWM +
+unduh CDN + resume Range/ETag) dikerjakan JavaScript karena Pyodide tidak punya soket;
+yang di sini hanya aturan murni, tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban
+berupa string JSON.
 """
 
 import json
@@ -166,6 +167,22 @@ def fidelity_candidates(meta):
     return [by_kind[k] for k in order if k in by_kind]
 
 
+def _default_media_control():
+    return {
+        "selection_mode": "auto",
+        "frame_integrity": {"status": "not_run"},
+        "av_sync": {"status": "not_run"},
+        "transfer": {
+            "resume_enabled": False,
+            "resumed": False,
+            "bytes_resumed": 0,
+            "network_bytes": 0,
+            "range_attempts": 0,
+            "restart_count": 0,
+        },
+    }
+
+
 def plan(url, payload, fmt, quality, naming, with_audio=False):
     if fmt not in ("auto", "mp4", "mp3", "photo"):
         raise SiftError("E_INPUT", "Format tidak dikenali.")
@@ -211,6 +228,7 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "fidelity_scan_status": "pending",
             "original_status": "not_checked",
             "candidates": [],
+            **_default_media_control(),
         }
 
     if target == "photo":
@@ -249,6 +267,7 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "fidelity_scan_status": "pending",
             "original_status": "not_checked",
             "candidates": [],
+            **_default_media_control(),
         }
 
     if meta["media_type"] == "photo":
@@ -291,6 +310,7 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
         "fidelity_scan_status": "pending",
         "original_status": "not_checked",
         "candidates": candidates,
+        **_default_media_control(),
     }
 
 
@@ -318,5 +338,19 @@ def plan_json(url, payload_text, fmt, quality, naming, with_audio=False):
         except ValueError as e:
             raise SiftError("E_PROVIDER", "JSON TikWM tidak valid.") from e
         return plan(url, payload, fmt, quality, naming, with_audio=with_audio)
+
+    return _reply(run)
+
+
+def comparison_json(url, payload_text, naming="id"):
+    def run():
+        try:
+            payload = json.loads(payload_text)
+        except ValueError as e:
+            raise SiftError("E_PROVIDER", "JSON TikWM tidak valid.") from e
+        result = plan(url, payload, "mp4", "source", naming, with_audio=False)
+        result["operation"] = "compare"
+        result["selection_mode"] = "manual"
+        return result
 
     return _reply(run)

@@ -1,8 +1,12 @@
 import { expect, test } from 'vitest';
 import {
   albumFingerprintPayload,
+  avSyncLabel,
+  candidateIdFromHash,
   compareFidelityInspections,
+  COMPARISON_TTL_MS,
   computeAlbumFingerprint,
+  computeAvSync,
   DEFAULTS,
   detectImageExt,
   explainFidelityChoice,
@@ -12,10 +16,12 @@ import {
   formatPhotoMemberName,
   formatSelectionRange,
   formatShortHash,
+  formatTransferSummary,
   GALLERY_TTL_MS,
   HISTORY_KEY,
   imageMimeType,
   inspectMp4,
+  isComparisonExpired,
   isRateLimitMessage,
   isRetryableStatus,
   looksLikeMedia,
@@ -28,12 +34,16 @@ import {
   resolveOutputFilename,
   retryDelayMs,
   sameSelection,
+  selectComparisonCandidate,
   sha256Hex,
   SIFT_VERSION,
   siftErrorMessage,
   SiftFailure,
+  strongEtag,
   tikwmUrl,
+  validContentRange,
   variantLabel,
+  type SiftComparisonSession,
   type SiftHistoryEntry,
   type SiftPlan,
 } from './sift';
@@ -68,11 +78,13 @@ const sampleEntry = (over: Partial<SiftHistoryEntry> = {}): SiftHistoryEntry => 
   ...over,
 });
 
-test('SIFT_VERSION matches Basalt 1.4.0 and exposes scoped history key and gallery TTL', () => {
-  expect(SIFT_VERSION).toBe('Basalt 1.4.0');
+test('SIFT_VERSION matches Basalt 1.5.0 and exposes scoped history key and TTLs', () => {
+  expect(SIFT_VERSION).toBe('Basalt 1.5.0');
   expect(HISTORY_KEY).toBe('tools.sift.history');
   expect(GALLERY_TTL_MS).toBe(600_000);
+  expect(COMPARISON_TTL_MS).toBe(1_800_000);
   expect(DEFAULTS.duplicate).toBe('auto');
+  expect(DEFAULTS.resume).toBe(true);
 });
 
 test('looksLikeMedia accepts MP4 ftyp, and ID3 or MPEG frames only for audio', () => {
@@ -269,6 +281,8 @@ test('every error code has a message in English and Indonesian', () => {
     'E_NO_AUDIO',
     'E_QUALITY',
     'E_INTEGRITY',
+    'E_COMPARISON_STALE',
+    'E_BUSY',
     'E_PROVIDER',
     'E_NETWORK',
     'E_RATE',
@@ -447,4 +461,105 @@ test('matchesHistoryEntry and parseHistory enforce source_verified for quality=s
   expect(parsed[0].integrity_status).toBe('source_verified');
   expect(parsed[1].integrity_status).toBe('failed');
   expect(parsed[2].integrity_status).toBe('pending');
+});
+
+test('computeAvSync classifies alignment thresholds and missing audio', () => {
+  expect(computeAvSync({ durationS: 10 }, [], true).status).toBe('no_audio');
+  expect(computeAvSync({ durationS: 10 }, [{ codec: 'aac', sampleRateHz: 44100, channels: 2, durationS: 10.05 }], true).status).toBe('aligned');
+  expect(computeAvSync({ durationS: 10 }, [{ codec: 'aac', sampleRateHz: 44100, channels: 2, durationS: 10.15 }], true).status).toBe('offset_detected');
+  expect(computeAvSync({ durationS: 10 }, [{ codec: 'aac', sampleRateHz: 44100, channels: 2, durationS: 10.3 }], true).status).toBe('large_offset');
+  expect(computeAvSync({ durationS: 10 }, [{ codec: 'aac', sampleRateHz: 44100, channels: 2, durationS: 10 }], false).status).toBe('partial');
+  expect(avSyncLabel('large_offset', 'en')).toBe('Large offset');
+  expect(avSyncLabel('aligned', 'id')).toBe('Selaras');
+});
+
+test('strongEtag and validContentRange enforce RFC 9110 resume safety', () => {
+  expect(strongEtag('"abc-123"')).toBe(true);
+  expect(strongEtag('W/"abc-123"')).toBe(false);
+  expect(strongEtag(null)).toBe(false);
+  expect(validContentRange(206, 'bytes 100-999/1000', '"e1"', '"e1"', 100, 1000, 'identity', '900')).toBe(true);
+  expect(validContentRange(206, 'bytes 100-999/1000', '"e1"', '"e1"', 100, 1000, null, null)).toBe(true);
+  expect(validContentRange(200, 'bytes 100-999/1000', '"e1"', '"e1"', 100, 1000, 'identity', '900')).toBe(false);
+  expect(validContentRange(206, 'bytes 0-999/1000', '"e1"', '"e1"', 100, 1000, 'identity', '900')).toBe(false);
+  expect(validContentRange(206, 'bytes 100-999/1000', '"e2"', '"e1"', 100, 1000, 'identity', '900')).toBe(false);
+  expect(validContentRange(206, 'bytes 100-999/1000', '"e1"', '"e1"', 100, 1000, 'gzip', '900')).toBe(false);
+  expect(validContentRange(206, 'bytes 100-999/1000', '"e1"', '"e1"', 100, 1000, 'identity', '800')).toBe(false);
+  expect(
+    formatTransferSummary(
+      { resume_enabled: true, resumed: true, bytes_resumed: 2048, network_bytes: 4096, range_attempts: 1, restart_count: 0 },
+      (n) => `${n}B`,
+      'en',
+    ),
+  ).toBe('Network 4096B · Resume 2048B');
+});
+
+test('comparison session selection enforces TTL, selectability, and candidate IDs', () => {
+  const cid = candidateIdFromHash('ABCDEF0123456789ABCDEF0123456789');
+  expect(cid).toBe('c-abcdef0123456789abcdef01');
+  const session: SiftComparisonSession = {
+    comparison_id: 'cmp-1',
+    video_id: '123',
+    canonical_url: 'https://www.tiktok.com/@a/video/123',
+    created_at: 1000,
+    expires_at: 5000,
+    quality_status: 'verified',
+    recommended_id: cid,
+    recommendation_reason: 'Selected by resolution.',
+    warnings: [],
+    candidates: [
+      {
+        candidate_id: cid,
+        variant: 'mp4_hd',
+        aliases: [{ provider: 'tikwm', variant: 'mp4_hd' }],
+        selectable: true,
+        recommended: true,
+        bytes: 1000,
+        sha256: 'abcdef',
+        warnings: [],
+      },
+      {
+        candidate_id: 'fail-2',
+        variant: 'mp4_nowm',
+        aliases: [{ provider: 'tikwm', variant: 'mp4_nowm' }],
+        selectable: false,
+        recommended: false,
+        bytes: 0,
+        sha256: '',
+        warnings: [],
+        error: 'E_IO',
+      },
+    ],
+  };
+  expect(isComparisonExpired(session, 4999)).toBe(false);
+  expect(isComparisonExpired(session, 5000)).toBe(true);
+  expect(selectComparisonCandidate(session, cid, 2000).candidate_id).toBe(cid);
+  expect(() => selectComparisonCandidate(session, 'fail-2', 2000)).toThrowError(SiftFailure);
+  expect(() => selectComparisonCandidate(session, cid, 6000)).toThrowError(SiftFailure);
+});
+
+test('parseHistory preserves Basalt 1.5.0 fields while staying compatible with older entries', () => {
+  const modern = sampleEntry({
+    id: 20,
+    quality: 'source',
+    integrity_status: 'source_verified',
+    selection_mode: 'manual',
+    selected_candidate_id: 'c-1234',
+    recommended_candidate_id: 'c-5678',
+    aliases: [{ provider: 'tikwm', variant: 'mp4_hd' }],
+    av_sync: { status: 'aligned', partial: false },
+    frame_integrity: { status: 'not_run' },
+    timeline: { gap_count: 0, max_gap_ms: null, sample_count: 90, cadence: 'cfr', duration_s: 3, missing_timestamp_count: 0 },
+    transfer: { resume_enabled: true, resumed: true, bytes_resumed: 500, network_bytes: 1000, range_attempts: 1, restart_count: 0 },
+    warnings: ['TIMELINE_GAP', 'AV_OFFSET_DETECTED'],
+  });
+  const legacy = sampleEntry({ id: 21 });
+  const parsed = parseHistory(JSON.stringify([modern, legacy]));
+  expect(parsed).toHaveLength(2);
+  expect(parsed[0].selection_mode).toBe('manual');
+  expect(parsed[0].selected_candidate_id).toBe('c-1234');
+  expect(parsed[0].av_sync?.status).toBe('aligned');
+  expect(parsed[0].frame_integrity?.status).toBe('not_run');
+  expect(parsed[0].transfer?.bytes_resumed).toBe(500);
+  expect(parsed[0].warnings).toEqual(['TIMELINE_GAP', 'AV_OFFSET_DETECTED']);
+  expect(parsed[1].selection_mode).toBeUndefined();
 });

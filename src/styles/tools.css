@@ -4607,6 +4607,48 @@
 [data-win='sift'] .sift-fidelity-warn {
   color: var(--chop-accent);
 }
+[data-win='sift'] .sift-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--card-border);
+}
+[data-win='sift'] .sift-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+[data-win='sift'] .sift-compare-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--mist-1);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+[data-win='sift'] .sift-compare-item:has(input:checked) {
+  border-color: var(--ink);
+}
+[data-win='sift'] .sift-compare-item.is-disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+[data-win='sift'] .sift-compare-item input[type='radio'] {
+  margin: 2px 0 0;
+  flex: none;
+}
+[data-win='sift'] .sift-compare-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
 [data-win='sift'] .sift-mono {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5000,8 +5042,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  [data-win='sift'] .chop-actions {
+    flex-wrap: wrap;
+  }
+  [data-win='sift'] .chop-actions .chop-go {
+    flex: 1 1 100%;
+  }
   [data-win='sift'] .chop-actions .chop-dry {
-    padding: 0 14px;
+    flex: 1 1 0;
+    padding: 0 12px;
     font-size: 13px;
     white-space: nowrap;
   }

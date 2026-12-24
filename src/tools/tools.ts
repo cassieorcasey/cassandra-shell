@@ -73,7 +73,7 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'sift',
     name: 'Sift',
-    version: 'Basalt 1.4.0',
+    version: 'Basalt 1.5.0',
     tagline: 'Save a public TikTok video, photo post, or audio.',
     folder: 'tools',
     subfolder: 'media',

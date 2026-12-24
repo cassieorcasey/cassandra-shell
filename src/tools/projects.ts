@@ -189,14 +189,14 @@ export const projects: readonly Project[] = [
     domain: 'Media Tool',
     outcomeTitle: 'Preview, pick photos, save, and track public TikTok posts.',
     summary:
-      'Validates video, photo, and short TikTok links, previews metadata and slideshow galleries before transfer, ranks watermark-free MP4 candidates with the Source Fidelity Engine, detects duplicates with SHA-256 and album fingerprints, and saves MP4, photos, or MP3 with local history metadata.',
-    highlights: ['Source Fidelity MP4 ranking', 'SHA-256 history & duplicates'],
+      'Validates video, photo, and short TikTok links, previews metadata and slideshow galleries, compares and ranks watermark-free MP4 candidates (Source Fidelity + manual comparison with AV timing and resumable Range/ETag transfers), detects duplicates with SHA-256 and album fingerprints, and saves MP4, photos, or MP3 with local history metadata.',
+    highlights: ['Source Fidelity & Compare', 'Resumable MP4 & SHA-256'],
     architectureNote:
-      'Link validation, response parsing, selection rules, candidate planning, preview fields, and naming run in Python inside a dedicated Pyodide worker; network calls, pure MP4 container inspection, photo verification, SHA-256 hashing, ZIP packing, and history metadata (`tools.sift.history`) run in the page with a 500 MB cap.',
+      'Link validation, response parsing, selection rules, candidate planning, preview fields, and naming run in Python inside a dedicated Pyodide worker; network calls, Range/ETag resume, pure MP4 container/timeline/AV inspection, photo verification, SHA-256 hashing, ZIP packing, and history metadata (`tools.sift.history`) run in the page with a 500 MB cap.',
     previewImage: null,
     repo: 'cassieorcasey/sift',
     branch: 'main',
-    version: 'Basalt 1.4.0',
+    version: 'Basalt 1.5.0',
     language: 'Python 3.11+',
     format: 'CLI + Web Tool',
     demoUrl: null,

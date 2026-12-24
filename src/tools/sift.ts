@@ -1,7 +1,7 @@
 import type { HomeLang } from '../lib/homeCopy';
 import { toolStorageKey } from './storage';
 
-export const SIFT_VERSION = 'Basalt 1.4.0';
+export const SIFT_VERSION = 'Basalt 1.5.0';
 export const TIKWM_API = 'https://www.tikwm.com/api/';
 /** Batas ukuran unduhan, sama dengan `max_bytes` bawaan di repo Sift. */
 export const MAX_BYTES = 500_000_000;
@@ -11,8 +11,14 @@ export const MAX_PHOTOS = 100;
 export const MAX_IMAGE_PIXELS = 50_000_000;
 /** Batas riwayat metadata permanen di browser. */
 export const MAX_HISTORY = 50;
-/** Masa berlaku snapshot galeri foto (10 menit, sama dengan Basalt 1.4.0). */
+/** Masa berlaku snapshot galeri foto (10 menit, sama dengan Basalt 1.5.0). */
 export const GALLERY_TTL_MS = 10 * 60 * 1000;
+/** Masa berlaku sesi comparison manual (30 menit, sama dengan Basalt 1.5.0). */
+export const COMPARISON_TTL_MS = 30 * 60 * 1000;
+/** Batas kandidat unik per sesi comparison manual. */
+export const COMPARISON_MAX_CANDIDATES = 8;
+/** Batas percobaan resume Range per transfer MP4. */
+export const RESUME_MAX_ATTEMPTS = 2;
 /** TikWM membatasi satu permintaan per detik. */
 export const MIN_GAP_MS = 1100;
 export const RETRY_DELAYS_MS = [1000, 3000] as const;
@@ -30,12 +36,19 @@ export type SiftOriginalStatus = 'not_checked' | 'original_matched' | 'original_
 export type SiftScanStatus = 'pending' | 'complete' | 'partial';
 export type SiftCadence = 'cfr' | 'vfr' | 'unknown';
 export type SiftAudioStatus = 'verified' | 'none' | 'unknown';
+export type SiftSelectionMode = 'auto' | 'manual';
+export type SiftAvSyncStatus = 'aligned' | 'unavailable' | 'partial' | 'offset_detected' | 'large_offset' | 'no_audio' | 'not_run';
+export type SiftFrameIntegrityStatus = 'not_run' | 'complete' | 'limited';
 export type SiftWarning =
   | 'FIDELITY_PARTIAL'
   | 'DURATION_MISMATCH'
   | 'RESOLUTION_FPS_TRADEOFF'
   | 'SOURCE_REUSED'
-  | 'ORIGINAL_MISMATCH';
+  | 'ORIGINAL_MISMATCH'
+  | 'TIMELINE_GAP'
+  | 'AV_OFFSET_DETECTED'
+  | 'FRAME_AUDIT_LIMITED'
+  | 'POTENTIAL_FREEZE';
 export type SiftNaming = 'id' | 'title';
 export type SiftDuplicatePolicy = 'auto' | 'reuse' | 'keep';
 export type SiftDownloadStatus = 'downloaded' | 'reused';
@@ -52,6 +65,55 @@ export interface SiftCandidate {
   size: number | null;
 }
 
+export interface SiftCandidateAlias {
+  provider: 'tikwm';
+  variant: SiftCandidate['kind'];
+}
+
+export interface SiftTimeline {
+  gap_count: number;
+  max_gap_ms: number | null;
+  sample_count: number;
+  cadence: SiftCadence;
+  duration_s: number | null;
+  missing_timestamp_count: number;
+}
+
+export interface SiftAvSyncAudioStream {
+  stream_index: number;
+  status: Exclude<SiftAvSyncStatus, 'no_audio' | 'not_run'>;
+  partial: boolean;
+  start_offset_ms: number | null;
+  end_offset_ms: number | null;
+  duration_delta_ms: number | null;
+  sample_count: number;
+  missing_timestamp_count: number;
+}
+
+export interface SiftAvSync {
+  method?: 'stream-timeline-v1';
+  status: SiftAvSyncStatus;
+  partial?: boolean;
+  audio_streams?: SiftAvSyncAudioStream[];
+}
+
+export interface SiftFrameIntegrity {
+  status: SiftFrameIntegrityStatus;
+  method?: 'decoded-framehash-v1';
+  frames_checked?: number;
+  identical_consecutive_frames?: number;
+  potential_freeze_count?: number;
+}
+
+export interface SiftTransferStats {
+  resume_enabled: boolean;
+  resumed: boolean;
+  bytes_resumed: number;
+  network_bytes: number;
+  range_attempts: number;
+  restart_count: number;
+}
+
 export interface SiftVideoInspection {
   width: number;
   height: number;
@@ -65,6 +127,7 @@ export interface SiftVideoInspection {
   cadence: SiftCadence;
   rotation: number;
   scanStatus: SiftScanStatus;
+  timeline?: SiftTimeline;
 }
 
 export interface SiftAudioInspection {
@@ -82,6 +145,8 @@ export interface SiftFidelityInspection {
   video: SiftVideoInspection;
   audioStreams: SiftAudioInspection[];
   audioStatus: SiftAudioStatus;
+  avSync?: SiftAvSync;
+  timeline?: SiftTimeline;
   warnings: SiftWarning[];
 }
 
@@ -113,12 +178,43 @@ export interface SiftFidelityReport {
   candidates: SiftCandidateRow[];
 }
 
+export interface SiftComparisonCandidate {
+  candidate_id: string;
+  variant: SiftCandidate['kind'];
+  aliases: SiftCandidateAlias[];
+  selectable: boolean;
+  recommended: boolean;
+  bytes: number;
+  sha256: string;
+  inspection?: SiftFidelityInspection;
+  av_sync?: SiftAvSync;
+  frame_integrity?: SiftFrameIntegrity;
+  timeline?: SiftTimeline;
+  transfer?: SiftTransferStats;
+  warnings: SiftWarning[];
+  error?: SiftErrorCode;
+}
+
+export interface SiftComparisonSession {
+  comparison_id: string;
+  video_id: string;
+  canonical_url: string;
+  created_at: number;
+  expires_at: number;
+  quality_status: SiftQualityStatus;
+  recommended_id: string;
+  recommendation_reason: string;
+  warnings: SiftWarning[];
+  candidates: SiftComparisonCandidate[];
+}
+
 export interface SiftOptions {
   format: SiftFormat;
   quality: SiftQuality;
   naming: SiftNaming;
   withAudio: boolean;
   duplicate: SiftDuplicatePolicy;
+  resume?: boolean;
 }
 
 export const DEFAULTS: SiftOptions = {
@@ -127,6 +223,7 @@ export const DEFAULTS: SiftOptions = {
   naming: 'id',
   withAudio: false,
   duplicate: 'auto',
+  resume: true,
 };
 
 export interface SiftPlan {
@@ -157,6 +254,10 @@ export interface SiftPlan {
   fidelity_scan_status?: SiftScanStatus;
   original_status?: SiftOriginalStatus;
   candidates?: SiftCandidate[];
+  selection_mode?: SiftSelectionMode;
+  frame_integrity?: SiftFrameIntegrity;
+  av_sync?: SiftAvSync;
+  transfer?: SiftTransferStats;
 }
 
 export interface SiftHistoryMember {
@@ -189,6 +290,14 @@ export interface SiftHistoryEntry {
   integrity_status?: SiftIntegrityStatus;
   fidelity_scan_status?: SiftScanStatus;
   original_status?: SiftOriginalStatus;
+  selection_mode?: SiftSelectionMode;
+  selected_candidate_id?: string;
+  recommended_candidate_id?: string;
+  aliases?: SiftCandidateAlias[];
+  av_sync?: SiftAvSync;
+  frame_integrity?: SiftFrameIntegrity;
+  timeline?: SiftTimeline;
+  transfer?: SiftTransferStats;
   warnings?: SiftWarning[];
   fidelity?: SiftFidelityReport;
   naming: SiftNaming;
@@ -209,6 +318,8 @@ export type SiftErrorCode =
   | 'E_NO_AUDIO'
   | 'E_QUALITY'
   | 'E_INTEGRITY'
+  | 'E_COMPARISON_STALE'
+  | 'E_BUSY'
   | 'E_PROVIDER'
   | 'E_NETWORK'
   | 'E_RATE'
@@ -237,6 +348,8 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<SiftErrorCode>([
   'E_NO_AUDIO',
   'E_QUALITY',
   'E_INTEGRITY',
+  'E_COMPARISON_STALE',
+  'E_BUSY',
   'E_PROVIDER',
   'E_NETWORK',
   'E_RATE',
@@ -565,13 +678,25 @@ function parseStts(
   view: DataView,
   box: Mp4Box,
   timescale: number,
-): { frameCount: number; durationS: number | null; fps: number | null; fpsRatio: string | null; cadence: SiftCadence } {
+): {
+  frameCount: number;
+  durationS: number | null;
+  fps: number | null;
+  fpsRatio: string | null;
+  cadence: SiftCadence;
+  gapCount: number;
+  maxGapMs: number | null;
+  missingTimestampCount: number;
+} {
   const body = box.start + box.headerSize;
-  if (body + 8 > box.end) return { frameCount: 0, durationS: null, fps: null, fpsRatio: null, cadence: 'unknown' };
+  if (body + 8 > box.end) {
+    return { frameCount: 0, durationS: null, fps: null, fpsRatio: null, cadence: 'unknown', gapCount: 0, maxGapMs: null, missingTimestampCount: 0 };
+  }
   const entryCount = view.getUint32(body + 4, false);
   let pos = body + 8;
   let frameCount = 0;
   let totalTicks = 0;
+  let missingTimestampCount = 0;
   const deltas: number[] = [];
   for (let i = 0; i < entryCount && pos + 8 <= box.end; i++) {
     const sampleCount = view.getUint32(pos, false);
@@ -581,6 +706,7 @@ function parseStts(
       frameCount += sampleCount;
       totalTicks += sampleCount * sampleDelta;
       if (sampleDelta > 0) deltas.push(sampleDelta);
+      else missingTimestampCount += sampleCount;
     }
   }
   const durationS = timescale > 0 && totalTicks > 0 ? totalTicks / timescale : null;
@@ -594,14 +720,26 @@ function parseStts(
     fpsRatio = `${Math.round(num / g)}/${Math.round(den / g)}`;
   }
   let cadence: SiftCadence = 'unknown';
+  let gapCount = 0;
+  let maxGapMs: number | null = null;
   if (deltas.length === 1) {
     cadence = 'cfr';
   } else if (deltas.length > 1) {
     const mean = totalTicks / frameCount;
     const spread = Math.max(...deltas) - Math.min(...deltas);
     cadence = spread <= Math.max(2, mean * 0.02) ? 'cfr' : 'vfr';
+    if (timescale > 0 && mean > 0) {
+      const gapThreshold = mean * 2.5;
+      for (const d of deltas) {
+        if (d > gapThreshold) {
+          gapCount += 1;
+          const gapMs = Math.round((d / timescale) * 10000) / 10;
+          maxGapMs = maxGapMs === null ? gapMs : Math.max(maxGapMs, gapMs);
+        }
+      }
+    }
   }
-  return { frameCount, durationS, fps, fpsRatio, cadence };
+  return { frameCount, durationS, fps, fpsRatio, cadence, gapCount, maxGapMs, missingTimestampCount };
 }
 
 function parseStszBytes(view: DataView, box: Mp4Box): number | null {
@@ -701,8 +839,18 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
       const stts = stblChildren.find((b) => b.type === 'stts');
       const timing = stts
         ? parseStts(view, stts, timescale)
-        : { frameCount: 0, durationS: null, fps: null, fpsRatio: null, cadence: 'unknown' as SiftCadence };
+        : {
+            frameCount: 0,
+            durationS: null,
+            fps: null,
+            fpsRatio: null,
+            cadence: 'unknown' as SiftCadence,
+            gapCount: 0,
+            maxGapMs: null,
+            missingTimestampCount: 0,
+          };
       const durationS = timing.durationS ?? mdhdDuration ?? containerDurationS;
+      const roundedDuration = durationS !== null ? Math.round(durationS * 1000) / 1000 : null;
       const stsz = stblChildren.find((b) => b.type === 'stsz');
       const sampleBytes = stsz ? parseStszBytes(view, stsz) : null;
       const bitrateBps =
@@ -712,6 +860,14 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
             ? Math.round((bytes.byteLength * 8) / durationS)
             : null;
       const scanStatus: SiftScanStatus = timing.frameCount > 0 && durationS !== null && durationS > 0 ? 'complete' : 'partial';
+      const timeline: SiftTimeline = {
+        gap_count: timing.gapCount,
+        max_gap_ms: timing.maxGapMs,
+        sample_count: timing.frameCount,
+        cadence: timing.cadence,
+        duration_s: roundedDuration,
+        missing_timestamp_count: timing.missingTimestampCount,
+      };
       video = {
         width,
         height,
@@ -720,11 +876,12 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
         codec,
         profile,
         bitrateBps,
-        durationS: durationS !== null ? Math.round(durationS * 1000) / 1000 : null,
+        durationS: roundedDuration,
         frameCount: timing.frameCount,
         cadence: timing.cadence,
         rotation: tk.rotation,
         scanStatus,
+        timeline,
       };
     } else if (handler === 'soun') {
       audioStreams.push({
@@ -743,17 +900,148 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
       : audioStreams.some((a) => a.codec !== null && (a.channels !== null || a.sampleRateHz !== null))
         ? 'verified'
         : 'unknown';
+  const complete = video.scanStatus === 'complete';
+  const avSync = computeAvSync(video, audioStreams, complete);
+  const warnings: SiftWarning[] = [];
+  if (video.timeline && video.timeline.gap_count > 0) warnings.push('TIMELINE_GAP');
+  if (avSync.status === 'offset_detected' || avSync.status === 'large_offset') warnings.push('AV_OFFSET_DETECTED');
 
   return {
     bytes: bytes.byteLength,
     sha256: sha256.toLowerCase(),
     containerDurationS: containerDurationS !== null ? Math.round(containerDurationS * 1000) / 1000 : video.durationS,
-    scanCompleted: video.scanStatus === 'complete',
+    scanCompleted: complete,
     video,
     audioStreams,
     audioStatus,
-    warnings: [],
+    avSync,
+    timeline: video.timeline,
+    warnings,
   };
+}
+
+const AV_SYNC_ORDER: Record<SiftAvSyncStatus, number> = {
+  not_run: -1,
+  no_audio: 0,
+  aligned: 0,
+  unavailable: 1,
+  partial: 2,
+  offset_detected: 3,
+  large_offset: 4,
+};
+
+/**
+ * Hitung alignment durasi/timeline video-audio tanpa FFmpeg (selaras ambang Basalt 1.5.0:
+ * >= 100 ms offset_detected, >= 250 ms large_offset).
+ */
+export function computeAvSync(
+  video: Pick<SiftVideoInspection, 'durationS' | 'timeline'>,
+  audioStreams: readonly SiftAudioInspection[],
+  complete: boolean,
+): SiftAvSync {
+  if (audioStreams.length === 0) {
+    return { method: 'stream-timeline-v1', status: 'no_audio', partial: false, audio_streams: [] };
+  }
+  const hasAnomaly = (video.timeline?.missing_timestamp_count ?? 0) > 0;
+  const rows: SiftAvSyncAudioStream[] = audioStreams.map((a, index) => {
+    const known = video.durationS !== null && a.durationS !== null;
+    const endOffset = known ? Math.round((a.durationS! - video.durationS!) * 10000) / 10 : null;
+    const absOffset = endOffset !== null ? Math.abs(endOffset) : 0;
+    const partial = !complete || !known || hasAnomaly;
+    const status: Exclude<SiftAvSyncStatus, 'no_audio' | 'not_run'> =
+      absOffset >= 250 ? 'large_offset' : absOffset >= 100 ? 'offset_detected' : partial ? 'partial' : 'aligned';
+    return {
+      stream_index: index + 1,
+      status,
+      partial,
+      start_offset_ms: known ? 0 : null,
+      end_offset_ms: endOffset,
+      duration_delta_ms: endOffset,
+      sample_count: 0,
+      missing_timestamp_count: 0,
+    };
+  });
+  let worst: SiftAvSyncStatus = 'aligned';
+  for (const r of rows) {
+    if (AV_SYNC_ORDER[r.status] > AV_SYNC_ORDER[worst]) worst = r.status;
+  }
+  return {
+    method: 'stream-timeline-v1',
+    status: worst,
+    partial: rows.some((r) => r.partial),
+    audio_streams: rows,
+  };
+}
+
+/** Validasi strong ETag sesuai RFC 9110 & aturan resume Basalt 1.5.0 (menolak weak `W/` ETag). */
+export function strongEtag(value: string | null | undefined): boolean {
+  return typeof value === 'string' && /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(value);
+}
+
+/** Validasi balasan HTTP 206 Range sebelum menyambung chunk unduhan MP4. */
+export function validContentRange(
+  status: number,
+  contentRange: string | null,
+  responseEtag: string | null,
+  expectedEtag: string,
+  offset: number,
+  total: number,
+  contentEncoding: string | null,
+  contentLength: string | null,
+): boolean {
+  if (status !== 206) return false;
+  if (!strongEtag(expectedEtag) || responseEtag !== expectedEtag) return false;
+  if (contentRange !== `bytes ${offset}-${total - 1}/${total}`) return false;
+  if ((contentEncoding ?? 'identity').toLowerCase() !== 'identity') return false;
+  if (contentLength !== null) {
+    if (!/^\d{1,15}$/.test(contentLength)) return false;
+    if (Number(contentLength) !== total - offset) return false;
+  }
+  return true;
+}
+
+export const candidateIdFromHash = (sha256: string): string => `c-${sha256.toLowerCase().slice(0, 24)}`;
+
+export const isComparisonExpired = (session: Pick<SiftComparisonSession, 'expires_at'>, now: number = Date.now()): boolean =>
+  session.expires_at <= now;
+
+export function selectComparisonCandidate(
+  session: SiftComparisonSession,
+  candidateId: string,
+  now: number = Date.now(),
+): SiftComparisonCandidate {
+  if (isComparisonExpired(session, now)) throw new SiftFailure('E_COMPARISON_STALE');
+  const candidate = session.candidates.find((c) => c.candidate_id === candidateId && c.selectable);
+  if (!candidate) throw new SiftFailure('E_COMPARISON_STALE');
+  return candidate;
+}
+
+export function avSyncLabel(status: SiftAvSyncStatus, lang: HomeLang): string {
+  const id = lang === 'id';
+  switch (status) {
+    case 'aligned':
+      return id ? 'Selaras' : 'Aligned';
+    case 'offset_detected':
+      return id ? 'Offset terdeteksi' : 'Offset detected';
+    case 'large_offset':
+      return id ? 'Offset besar' : 'Large offset';
+    case 'no_audio':
+      return id ? 'Tanpa audio' : 'No audio';
+    case 'partial':
+      return id ? 'Parsial' : 'Partial';
+    case 'unavailable':
+      return id ? 'Tidak tersedia' : 'Unavailable';
+    default:
+      return id ? 'Belum dicek' : 'Not run';
+  }
+}
+
+export function formatTransferSummary(stats: SiftTransferStats, fmtBytes: (n: number) => string, lang: HomeLang): string {
+  const id = lang === 'id';
+  const parts = [id ? `Jaringan ${fmtBytes(stats.network_bytes)}` : `Network ${fmtBytes(stats.network_bytes)}`];
+  if (stats.bytes_resumed > 0) parts.push(`Resume ${fmtBytes(stats.bytes_resumed)}`);
+  if (stats.restart_count > 0) parts.push(id ? `${stats.restart_count} restart` : `${stats.restart_count} restart`);
+  return parts.join(' · ');
 }
 
 function bestAudioPair(streams: readonly SiftAudioInspection[]): [number, number] {
@@ -933,6 +1221,10 @@ const VALID_WARNINGS: ReadonlySet<string> = new Set<SiftWarning>([
   'RESOLUTION_FPS_TRADEOFF',
   'SOURCE_REUSED',
   'ORIGINAL_MISMATCH',
+  'TIMELINE_GAP',
+  'AV_OFFSET_DETECTED',
+  'FRAME_AUDIT_LIMITED',
+  'POTENTIAL_FREEZE',
 ]);
 
 export function parseHistory(raw: string | null): SiftHistoryEntry[] {
@@ -985,6 +1277,31 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         typeof e.original_status === 'string' && VALID_ORIGINAL_STATUS.has(e.original_status)
           ? (e.original_status as SiftOriginalStatus)
           : undefined;
+      const selectionMode: SiftSelectionMode | undefined =
+        e.selection_mode === 'manual' || e.selection_mode === 'auto' ? e.selection_mode : undefined;
+      const selectedCandidateId = typeof e.selected_candidate_id === 'string' ? e.selected_candidate_id : undefined;
+      const recommendedCandidateId = typeof e.recommended_candidate_id === 'string' ? e.recommended_candidate_id : undefined;
+      const aliases = Array.isArray(e.aliases)
+        ? e.aliases.filter(
+            (a): a is SiftCandidateAlias =>
+              !!a &&
+              typeof a === 'object' &&
+              (a as SiftCandidateAlias).provider === 'tikwm' &&
+              ((a as SiftCandidateAlias).variant === 'mp4_hd' ||
+                (a as SiftCandidateAlias).variant === 'mp4_nowm' ||
+                (a as SiftCandidateAlias).variant === 'mp4_wm'),
+          )
+        : undefined;
+      const avSync =
+        e.av_sync && typeof e.av_sync === 'object' && typeof e.av_sync.status === 'string' ? e.av_sync : undefined;
+      const frameIntegrity =
+        e.frame_integrity && typeof e.frame_integrity === 'object' && typeof e.frame_integrity.status === 'string'
+          ? e.frame_integrity
+          : undefined;
+      const timeline =
+        e.timeline && typeof e.timeline === 'object' && typeof e.timeline.gap_count === 'number' ? e.timeline : undefined;
+      const transfer =
+        e.transfer && typeof e.transfer === 'object' && typeof e.transfer.network_bytes === 'number' ? e.transfer : undefined;
       const warnings = Array.isArray(e.warnings)
         ? e.warnings.filter((w): w is SiftWarning => typeof w === 'string' && VALID_WARNINGS.has(w))
         : undefined;
@@ -1015,6 +1332,14 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         ...(normalizedIntegrity ? { integrity_status: normalizedIntegrity } : {}),
         ...(scanStatus ? { fidelity_scan_status: scanStatus } : {}),
         ...(originalStatus ? { original_status: originalStatus } : {}),
+        ...(selectionMode ? { selection_mode: selectionMode } : {}),
+        ...(selectedCandidateId ? { selected_candidate_id: selectedCandidateId } : {}),
+        ...(recommendedCandidateId ? { recommended_candidate_id: recommendedCandidateId } : {}),
+        ...(aliases && aliases.length > 0 ? { aliases } : {}),
+        ...(avSync ? { av_sync: avSync } : {}),
+        ...(frameIntegrity ? { frame_integrity: frameIntegrity } : {}),
+        ...(timeline ? { timeline } : {}),
+        ...(transfer ? { transfer } : {}),
         ...(warnings && warnings.length > 0 ? { warnings } : {}),
         ...(fidelity ? { fidelity } : {}),
         naming: e.naming === 'title' ? 'title' : 'id',
@@ -1097,6 +1422,8 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_NO_AUDIO: 'No separate audio track for this post.',
     E_QUALITY: 'Could not verify a watermark-free MP4 stream for Source Fidelity.',
     E_INTEGRITY: 'SHA-256 verification failed for the output file.',
+    E_COMPARISON_STALE: 'This comparison session or candidate expired. Run Compare again.',
+    E_BUSY: 'Another comparison or download is using the session quota.',
     E_PROVIDER: 'Provider returned an unusable reply. Try again shortly.',
     E_NETWORK: 'Could not reach the download service. Check your connection.',
     E_RATE: 'Provider is busy. Wait a few seconds and try again.',
@@ -1115,6 +1442,8 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_NO_AUDIO: 'Postingan ini tidak punya trek audio terpisah.',
     E_QUALITY: 'Tidak dapat memverifikasi stream MP4 tanpa watermark untuk Source Fidelity.',
     E_INTEGRITY: 'Verifikasi SHA-256 gagal untuk berkas hasil.',
+    E_COMPARISON_STALE: 'Sesi perbandingan atau kandidat sudah kedaluwarsa. Jalankan Bandingkan lagi.',
+    E_BUSY: 'Kuota sesi perbandingan sedang penuh. Batalkan atau selesaikan sesi lain.',
     E_PROVIDER: 'Balasan penyedia tidak bisa dipakai. Coba lagi sebentar.',
     E_NETWORK: 'Tidak bisa menjangkau layanan unduh. Periksa koneksi.',
     E_RATE: 'Penyedia sedang sibuk. Tunggu beberapa detik lalu coba lagi.',

@@ -1678,6 +1678,10 @@
     var(--shadow-lg);
 }
 
+.dossier-handle {
+  display: none;
+}
+
 .dossier-drawer-head {
   display: flex;
   align-items: flex-start;
@@ -2061,7 +2065,7 @@
   }
 
   .stage-body {
-    min-height: 680px;
+    min-height: 0;
   }
 
   .stage-split {
@@ -2086,10 +2090,16 @@
 @media (max-width: 767px) {
   .suite-main {
     --island-space: 48px;
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+  }
+
+  .suite-main::-webkit-scrollbar {
+    display: none;
   }
 
   .suite-hero-band {
-    padding-top: calc(var(--island-space) + env(safe-area-inset-top, 0px) + 32px);
+    padding-top: calc(var(--island-space) + env(safe-area-inset-top, 0px) + 28px);
     padding-bottom: 24px;
   }
 
@@ -2098,18 +2108,35 @@
   }
 
   .suite-actions {
-    gap: 10px 14px;
+    gap: 10px 12px;
     margin-top: 22px;
+  }
+
+  .suite-btn--sm {
+    min-height: 44px;
   }
 
   .stage-shell.stage-pad {
     border-radius: 22px;
     padding: 14px;
+    gap: 14px;
   }
 
   .stage-sheet {
     border-radius: 16px;
-    padding: 16px;
+    padding: 16px 14px;
+  }
+
+  .stage-running-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .stage-running-head .seg-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .showcase-tabs-wrap {
@@ -2124,20 +2151,66 @@
 
   .showcase-tab {
     min-height: 44px;
-    padding: 0 6px;
-    font-size: 0.8rem;
+    padding: 0 4px;
+    font-size: 0.78rem;
   }
 
   .showcase-tab-content {
-    gap: 6px;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .showcase-tab-content span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .stage-body {
-    min-height: 720px;
+    min-height: 0;
+  }
+
+  .stage-panel-head {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .stage-angle-toggle {
+    flex-wrap: nowrap;
+  }
+
+  .stage-angle-toggle .stage-chip {
+    white-space: nowrap;
+    padding: 0 11px;
+  }
+
+  .proof-head {
+    flex-wrap: wrap;
+    gap: 4px 10px;
   }
 
   .proof-surface {
-    padding: 15px;
+    padding: 14px;
+  }
+
+  .explorable-num {
+    position: relative;
+    padding: 2px 8px;
+  }
+
+  .explorable-num::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+
+  .stage-iv-input {
+    font-size: 16px;
+  }
+
+  .iv-node-label {
+    white-space: normal;
+    line-height: 1.38;
   }
 
   .stage-mini-btn,
@@ -2149,18 +2222,33 @@
   .hero-desk-history {
     min-height: 44px;
   }
+
+  .index-tag-btn {
+    min-width: 44px;
+  }
+
   .hero-desk-history {
     display: inline-flex;
     align-items: center;
   }
 
   .stage-iv-remove {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
 
   .stage-slider {
     height: 44px;
+  }
+
+  .stage-action-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .stage-action-bar .suite-btn {
+    width: 100%;
   }
 
   .book-index-row {
@@ -2169,6 +2257,10 @@
 
   .colophon-link {
     min-height: 44px;
+  }
+
+  .dossier-scrim {
+    background: rgba(19, 23, 32, 0.44);
   }
 
   .dossier-overlay {
@@ -2180,13 +2272,33 @@
   .dossier-drawer {
     width: 100%;
     max-height: 88dvh;
-    padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px));
     border-radius: 24px 24px 0 0;
+    scrollbar-width: none;
+  }
+
+  .dossier-drawer::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dossier-handle {
+    display: block;
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 2px;
+    border-radius: 999px;
+    background: var(--paper-border-strong);
   }
 
   .dossier-close {
     width: 44px;
     height: 44px;
+  }
+
+  .dossier-drawer-foot .suite-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
   }
 }
 
@@ -2201,12 +2313,46 @@
     display: none;
   }
 
+  .stage-lk-output {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .stage-lk-pass {
+    white-space: normal;
+    word-break: break-all;
+    font-size: 0.86rem;
+    line-height: 1.4;
+  }
+
+  .stage-lk-output .stage-mini-btn {
+    width: 100%;
+  }
+
+  .vertex-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .vertex-kpi-box {
-    padding: 8px;
+    padding: 10px 12px;
+  }
+
+  .vertex-kpi-box:first-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .vertex-kpi-box:first-child .vertex-kpi-v {
+    font-size: 1.05rem;
   }
 
   .vertex-kpi-k {
-    font-size: 0.7rem;
+    font-size: 0.72rem;
+    white-space: normal;
   }
 }
 

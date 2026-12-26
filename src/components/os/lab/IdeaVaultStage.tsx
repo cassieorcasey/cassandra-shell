@@ -3,21 +3,15 @@ import { getHomeCopy, type HomeLang } from '../../../lib/homeCopy';
 
 export function IdeaVaultStage({ presetId, lang = 'en' }: { presetId?: string; lang?: HomeLang }) {
   const iv = getHomeCopy(lang).ideavault;
-  const initialIdx = Math.max(
+  const presetIdx = Math.max(
     0,
     iv.presets.findIndex((p) => p.id === presetId),
   );
-  const [presetIndex, setPresetIndex] = useState<number>(initialIdx);
   const [customNodesByPreset, setCustomNodesByPreset] = useState<Record<string, string[]>>({});
   const [draft, setDraft] = useState<string>('');
 
-  const preset = iv.presets[presetIndex] ?? iv.presets[0];
+  const preset = iv.presets[presetIdx] ?? iv.presets[0];
   const nodes = customNodesByPreset[preset.id] ?? [...preset.nodes];
-
-  const choosePreset = (idx: number) => {
-    setPresetIndex(idx);
-    setDraft('');
-  };
 
   const handleAdd = (event: FormEvent) => {
     event.preventDefault();
@@ -44,20 +38,6 @@ export function IdeaVaultStage({ presetId, lang = 'en' }: { presetId?: string; l
         <div className="stage-panel-head">
           <span className="stage-panel-label">{iv.quickCapture}</span>
           <span className="stage-panel-hint">{iv.pickHint}</span>
-        </div>
-
-        <div className="stage-pill-row" role="group" aria-label="Note presets">
-          {iv.presets.map((item, idx) => (
-            <button
-              key={item.id}
-              type="button"
-              className="stage-chip"
-              aria-pressed={presetIndex === idx}
-              onClick={() => choosePreset(idx)}
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
 
         <form className="stage-iv-form" onSubmit={handleAdd}>

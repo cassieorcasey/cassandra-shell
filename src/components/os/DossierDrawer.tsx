@@ -82,6 +82,7 @@ export function DossierDrawer({
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
             transition={reduced ? { duration: 0.12 } : SPRING_DRAWER}
           >
+            <span className="dossier-handle" aria-hidden />
             {state.kind === 'project' ? (
               <>
                 <header className="dossier-drawer-head">

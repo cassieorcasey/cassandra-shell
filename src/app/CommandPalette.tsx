@@ -255,8 +255,8 @@ export function CommandPalette({
                 onKeyDown={onInputKeyDown}
                 placeholder={
                   lang === 'id'
-                    ? 'Cari alat, catatan, atau buka Lab…'
-                    : 'Search tools, notes, or jump to Lab…'
+                    ? 'Cari alat atau catatan…'
+                    : 'Search tools or notes…'
                 }
                 aria-label={lang === 'id' ? 'Cari alat dan catatan' : 'Search tools and notes'}
               />

@@ -1594,7 +1594,7 @@
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
-  padding: 14px 12px 8px;
+  padding: 14px 14px 12px;
 }
 .fm-title {
   grid-column: 2;
@@ -1607,7 +1607,7 @@
   z-index: 1;
   list-style: none;
   margin: 0;
-  padding: 0 14px 14px;
+  padding: 2px 14px 14px;
   display: grid;
   gap: 8px;
   min-height: 0;
@@ -3060,6 +3060,41 @@
   .tool-window {
     border-radius: 20px;
   }
+  .tools-clock-date {
+    position: relative;
+  }
+  .tools-clock-date::after {
+    content: '';
+    position: absolute;
+    inset: -14px -8px;
+  }
+  .fm-back,
+  .fm-close {
+    position: relative;
+  }
+  .fm-back::after,
+  .fm-close::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .pp-body {
+    padding: 4px 14px 20px;
+  }
+  .pp-back,
+  .pd-btn {
+    min-height: 44px;
+  }
+  .pp-filter {
+    min-height: 38px;
+    padding: 6px 13px;
+  }
+  .pp-search input {
+    font-size: 16px;
+  }
+  .pd-hero {
+    padding: 18px 18px 34px;
+  }
   .pd-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3067,8 +3102,157 @@
     grid-column: span 2;
   }
   .pd-version {
-    font-size: 44px;
-    bottom: -8px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    right: 16px;
+    bottom: 10px;
+    opacity: 0.5;
+    max-width: calc(100% - 32px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* LocalKey: ringkas vertikal di ponsel agar seluruh kontrol + Generate muat tanpa saling menimpa */
+  .lk-scroll {
+    padding: 0 12px 12px;
+  }
+  .lk {
+    gap: 5px;
+    padding: 12px 14px 12px;
+  }
+  .lk-out {
+    height: auto;
+    min-height: 52px;
+    padding: 5px 5px 5px 12px;
+  }
+  .lk-value {
+    font-size: 14px;
+  }
+  .lk-copy {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
+  .lk-status {
+    height: auto;
+    min-height: 28px;
+    margin-bottom: 0;
+  }
+  .lk-meter p {
+    white-space: normal;
+  }
+  .lk-lang button {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+  .lk-len-num {
+    height: 36px;
+    font-size: 16px;
+  }
+  .lk-range {
+    height: 34px;
+    margin: 0;
+  }
+  .lk-chips {
+    margin: 20px 0 2px;
+  }
+  .lk-chip span {
+    height: 38px;
+  }
+  .lk-switch {
+    min-height: 36px;
+  }
+  .lk-quotas-summary {
+    min-height: 36px;
+  }
+  .lk-go {
+    position: static;
+    min-height: 48px;
+    margin-top: 6px;
+  }
+  /* Calculator: jaga seluruh keypad (termasuk baris bawah) tetap muat saat panel ilmiah dibuka */
+  .calc-scroll {
+    padding: 0 12px 12px;
+  }
+  .calc {
+    --key-h: clamp(44px, 7.2dvh, 56px);
+    gap: 8px;
+  }
+  .calc-display {
+    min-height: 64px;
+  }
+  .calc-input {
+    min-height: 42px;
+  }
+  .calc-live {
+    min-height: 40px;
+  }
+  .calc-sci .calc-key,
+  .calc-angle,
+  .calc-expand {
+    height: 42px;
+  }
+  .calc-sci-panel .calc-key {
+    height: 34px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) {
+    --key-h: clamp(36px, 5.7dvh, 44px);
+    gap: 5px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-display {
+    min-height: 50px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-last {
+    min-height: 16px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-input {
+    min-height: 34px;
+    font-size: 24px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-live {
+    min-height: 30px;
+    font-size: 26px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-status:empty {
+    display: none;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-sci .calc-key,
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-angle,
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-expand {
+    height: 34px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-sci-panel {
+    gap: 3px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-sci-panel .calc-key {
+    height: 29px;
+    font-size: 11.5px;
+  }
+  .calc:has(.calc-sci-panel:not([hidden])) .calc-main {
+    gap: 6px;
+  }
+  /* IdeaVault: sintaks rapi dan target ketuk lebih lega */
+  .iv-hint {
+    text-wrap: balance;
+  }
+  .iv-chip {
+    min-height: 34px;
+  }
+  /* Vertex: ringkas kartu KPI & grafik agar kontrol lebih dekat di atas lipatan */
+  [data-win='vertex'] .vertex-scroll {
+    padding: 0 12px 14px;
+  }
+  [data-win='vertex'] .vertex-chart-card,
+  [data-win='vertex'] .vertex-compare-card {
+    padding: 12px 13px;
+  }
+  [data-win='vertex'] .vertex-chart-meta {
+    text-wrap: balance;
+  }
+  [data-win='vertex'] .vertex-kpi {
+    padding: 10px 12px;
   }
 }
 
@@ -5071,42 +5255,75 @@
 
 @media (max-width: 480px) {
   :is([data-win='chop'], [data-win='sift']) .chop-scroll {
-    padding: 0 10px 12px;
+    padding: 0 10px 14px;
   }
   :is([data-win='chop'], [data-win='sift']) .chop {
-    padding: 12px 12px 14px;
+    padding: 12px 12px 16px;
   }
   :is([data-win='chop'], [data-win='sift']) .chop-panel,
   :is([data-win='chop'], [data-win='sift']) .chop-drop {
     padding: 12px;
+    gap: 14px;
+  }
+  :is([data-win='chop'], [data-win='sift']) .chop-row {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+  :is([data-win='chop'], [data-win='sift']) .chop-btn {
+    min-height: 40px;
+  }
+  :is([data-win='chop'], [data-win='sift']) .chop-pill {
+    height: 36px;
+    padding: 0 12px;
+  }
+  :is([data-win='chop'], [data-win='sift']) .chop-num {
+    height: 40px;
+    font-size: 16px;
+  }
+  :is([data-win='chop'], [data-win='sift']) .chop-seg button {
+    min-height: 36px;
+    padding: 0 10px;
+  }
+  :is([data-win='chop'], [data-win='sift']) .chop-range {
+    height: 38px;
   }
   :is([data-win='chop'], [data-win='sift']) .chop-wm-png {
+    flex-wrap: wrap;
+  }
+  [data-win='chop'] .chop-field .chop-row .chop-seg {
+    max-width: 100%;
     flex-wrap: wrap;
   }
   [data-win='sift'] .chop-drop {
     gap: 10px;
   }
   [data-win='sift'] .sift-tabs .chop-seg button {
-    height: 36px;
+    height: 40px;
     font-size: 13px;
   }
   [data-win='sift'] .sift-url-field .chop-text {
     height: 46px;
     min-height: 46px;
-    padding: 0 48px 0 13px;
+    padding: 0 50px 0 13px;
     font-size: 16px;
   }
   [data-win='sift'] .sift-paste-btn {
-    right: 4px;
-    width: 38px;
-    height: 38px;
+    right: 3px;
+    width: 40px;
+    height: 40px;
   }
   [data-win='sift'] .sift-seg-row {
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 8px;
   }
-  [data-win='sift'] .sift-seg-row .chop-seg,
+  [data-win='sift'] .sift-seg-row .chop-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+    border-radius: 16px;
+  }
   [data-win='sift'] .sift-filter {
     display: grid;
     grid-auto-flow: column;
@@ -5115,8 +5332,8 @@
   }
   [data-win='sift'] .chop-seg button {
     min-width: 0;
-    height: 34px;
-    padding: 0 6px;
+    height: 38px;
+    padding: 0 8px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -5795,6 +6012,68 @@
   .pd-disclosure,
   .pd-btn {
     border-color: CanvasText;
+  }
+}
+
+/* Ponsel (<= 639px): susun titlebar fleksibel satu baris tanpa tabrakan antara judul dan worker pill */
+@media (max-width: 639px) {
+  .tw-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 10px 8px;
+  }
+  .tw-title-pill {
+    order: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 52%;
+    padding: 5px 11px;
+  }
+  .tw-head-left {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+  .tw-head-left .worker-pill {
+    max-width: 100%;
+    height: 26px;
+    padding: 0 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tw-head-controls {
+    order: 2;
+    flex: none;
+    margin-left: auto;
+    gap: 6px;
+  }
+  .tw-icon-btn,
+  .tw-close {
+    position: relative;
+    width: 34px;
+    height: 34px;
+  }
+  .tw-icon-btn::after,
+  .tw-close::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* pastikan padding input angka LocalKey dan tombol Sift/Chop tetap rapi sesudah layer borderless */
+  [data-win='localkey'] .lk-len-num {
+    height: 40px;
+    font-size: 16px;
+  }
+  [data-win='sift'] .sift-paste-btn::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
   }
 }
 

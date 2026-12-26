@@ -299,7 +299,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
     ideavault: {
       quickCapture: 'Quick capture',
       pickHint: 'Pick a topic or add a line',
-      placeholder: 'Write a quick note and press Enter…',
+      placeholder: 'Write a quick note…',
       add: 'Add',
       connectedNotes: 'Connected notes',
       linkedSuffix: 'linked',
@@ -524,7 +524,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
     ideavault: {
       quickCapture: 'Catat cepat',
       pickHint: 'Pilih contoh atau tambah baris',
-      placeholder: 'Tulis ide singkat lalu tekan Enter…',
+      placeholder: 'Tulis ide singkat…',
       add: 'Tambah',
       connectedNotes: 'Peta catatan',
       linkedSuffix: 'terkait',

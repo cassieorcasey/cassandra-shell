@@ -583,7 +583,7 @@ export function ToolsDesktop() {
     : labCopy.folders.tools;
   const folderW = Math.min(420, vp.w - 32);
   const folderTop = raw.insets.top + islandReserve(mobile);
-  const nominalFolderH = 72 + modalEntries.length * 80 + 16;
+  const nominalFolderH = 78 + modalEntries.length * 80 + 16;
   const safeMaxFolderH = Math.max(152, vp.h - folderTop - (hasAnyLive ? DOCK_SPACE : 16) - raw.insets.bottom);
   const folderH = Math.min(nominalFolderH, safeMaxFolderH);
   const folderRect: Rect = {

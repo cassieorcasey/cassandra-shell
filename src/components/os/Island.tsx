@@ -30,7 +30,7 @@ export const Island = memo(function Island({
     <>
       {space === 'home' && <div className="suite-top-veil" aria-hidden />}
       <header className="island suite-island" data-space={space} lang={lang} inert={blocked}>
-        <nav className="island-spaces" aria-label="cskarpathy">
+        <nav className="island-spaces" aria-label="csOS">
           {space === 'projects' ? (
             <>
               <a

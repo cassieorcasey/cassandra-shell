@@ -1,4 +1,4 @@
-# DESIGN.md — csOS (`cskarpathy`)
+# DESIGN.md — csOS
 
 > **Arah Desain Resmi**: **Ceramic Mist × Spatial Craft**
 > **Status**: Spesifikasi visual acuan untuk Home (`index.html`), Tools Desktop (`tools/index.html`), dan seluruh tool native di `src/tools/`.
@@ -11,7 +11,7 @@
 
 Bayangkan objek keramik matte yang dipoles halus di bawah cahaya pagi berkabut — bukan kaca bening yang silau dan bukan kertas datar yang kaku. Setiap komponen punya massa ringan yang menyenangkan saat disentuh, dengan **kilau tepi atas (*top specular rim*) `1px`** dan **ruang melingkar yang ramah**.
 
-- **Tujuan arsitektural**: Menyatukan bahasa **Home** (`cskarpathy`) dan **Tools Desktop** (`/tools/`) ke dalam **satu DNA OS yang kohesif** — terinspirasi ketenangan Apple HIG, keanggunan lapisan Cutefish OS, serta sistem *tonal nesting* Material 3 yang sudah dipakai oleh IdeaVault (`src/tools/ideavaultTheme.ts`).
+- **Tujuan arsitektural**: Menyatukan bahasa **Home** (`csOS`) dan **Tools Desktop** (`/tools/`) ke dalam **satu DNA OS yang kohesif** — terinspirasi ketenangan Apple HIG, keanggunan lapisan Cutefish OS, serta sistem *tonal nesting* Material 3 yang sudah dipakai oleh IdeaVault (`src/tools/ideavaultTheme.ts`).
 - **Suasana & kepadatan**: Sejuk, tenang, taktil, sedikit *playful* lewat gerak fisik glyph (`src/tools/poke.ts`) dan *morph* jendela mulus (`EASE = cubic-bezier(0.16, 1, 0.3, 1)`).
 - **Keseimbangan tema**: Light & Dark otomatis mengikuti `prefers-color-scheme` dan fungsi CSS `light-dark()`. Tidak ada toggle manual di dalam pulau sistem.
 
@@ -180,7 +180,7 @@ Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/ind
 - **Motion Curve**: `cubic-bezier(0.16, 1, 0.3, 1)`
 
 ### Ready-to-Use Prompt
-> Desain komponen/halaman untuk **csOS (`cskarpathy`)** mengikuti `DESIGN.md` (**Ceramic Mist × Spatial Craft**): kanvas porselen sejuk `#f4f6f8` (gelap `#131720`), wadah tonal matte `#e9edf2` (gelap `#1b212d`), kartu keramik timbul `#ffffff` (gelap `#242c3c`) dengan *top specular rim* `inset 0 1px 0 rgba(255,255,255,0.9)`, dan aksen Slate Iris `#465678` (`#b8c9e8` di gelap). Patuhi radius konsentris (panel `28px`, jendela `26px`, kartu dalam `18–20px`, pill `9999px`, ikon squircle `22.5%`). Gunakan `Bricolage Grotesque` sebagai suara utama OS, `Fraunces` italic untuk marginalia, dan `JetBrains Mono` (`tabular-nums`) untuk data. Hormati `prefers-reduced-motion`, `prefers-contrast: more`, `forced-colors: active`, serta matikan `backdrop-filter` di mobile/`data-perf="lite"`.
+> Desain komponen/halaman untuk **csOS** mengikuti `DESIGN.md` (**Ceramic Mist × Spatial Craft**): kanvas porselen sejuk `#f4f6f8` (gelap `#131720`), wadah tonal matte `#e9edf2` (gelap `#1b212d`), kartu keramik timbul `#ffffff` (gelap `#242c3c`) dengan *top specular rim* `inset 0 1px 0 rgba(255,255,255,0.9)`, dan aksen Slate Iris `#465678` (`#b8c9e8` di gelap). Patuhi radius konsentris (panel `28px`, jendela `26px`, kartu dalam `18–20px`, pill `9999px`, ikon squircle `22.5%`). Gunakan `Bricolage Grotesque` sebagai suara utama OS, `Fraunces` italic untuk marginalia, dan `JetBrains Mono` (`tabular-nums`) untuk data. Hormati `prefers-reduced-motion`, `prefers-contrast: more`, `forced-colors: active`, serta matikan `backdrop-filter` di mobile/`data-perf="lite"`.
 
 ### Checklist Penyelarasan Kode (Saat Diterapkan ke `src/`)
 1. Sinkronkan `src/tools/palette.ts` (`MIST`) dengan tabel §2B, lalu jalankan `npx vitest run src/tools/palette.test.ts`.

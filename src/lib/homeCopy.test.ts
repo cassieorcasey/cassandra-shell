@@ -36,8 +36,8 @@ describe('homeCopy', () => {
   });
 
   it('keeps both language bundles grounded in applied science notes identity', () => {
-    expect(HOME_COPY.en.hero.name).toBe('Cassandra Karpathy');
-    expect(HOME_COPY.id.hero.name).toBe('Cassandra Karpathy');
+    expect(HOME_COPY.en.hero.name).toBe('Cassandra Astraea');
+    expect(HOME_COPY.id.hero.name).toBe('Cassandra Astraea');
     expect(HOME_COPY.en.about.story.toLowerCase()).toContain('applied science');
     expect(HOME_COPY.id.about.story.toLowerCase()).toContain('applied science');
   });

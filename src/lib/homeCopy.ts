@@ -171,7 +171,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
     },
     hero: {
       greetingPrefix: 'Hi, I’m',
-      name: 'Cassandra Karpathy',
+      name: 'Cassandra Astraea',
       role: 'Applied science student',
       headline: 'Study notes I turned into small tools.',
       lead: 'I study applied science. Whenever a formula or idea from class makes more sense by poking at it, I build a small browser app around it. Everything runs offline on your device, with no accounts or servers.',
@@ -379,7 +379,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       openInLab: 'Open in Lab',
     },
     footer: {
-      lead: 'Cassandra Karpathy. Study notes turned into small browser tools.',
+      lead: 'Cassandra Astraea. Study notes turned into small browser tools.',
       note: 'Set in Fraunces, Bricolage Grotesque, and JetBrains Mono. Runs locally on your device.',
       quickJump: 'Quick Jump',
       copyEmail: 'Copy email',
@@ -396,7 +396,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
     },
     hero: {
       greetingPrefix: 'Halo, aku',
-      name: 'Cassandra Karpathy',
+      name: 'Cassandra Astraea',
       role: 'Mahasiswa applied science',
       headline: 'Catatan kuliah yang kubuat jadi alat kecil.',
       lead: 'Aku kuliah applied science. Kalau ada rumus yang lebih cepat nyantol saat diutak atik, aku buatkan alat kecilnya di browser. Semua jalan lokal di perangkatmu, tanpa akun dan tanpa server.',
@@ -604,7 +604,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
       openInLab: 'Buka di Lab',
     },
     footer: {
-      lead: 'Cassandra Karpathy. Catatan kuliah yang diubah jadi alat kecil di browser.',
+      lead: 'Cassandra Astraea. Catatan kuliah yang diubah jadi alat kecil di browser.',
       note: 'Memakai Bricolage Grotesque, Fraunces, dan JetBrains Mono. Jalan lokal di perangkatmu.',
       quickJump: 'Cari cepat',
       copyEmail: 'Salin email',

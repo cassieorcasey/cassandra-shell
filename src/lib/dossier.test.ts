@@ -25,7 +25,7 @@ describe('dossier', () => {
   });
 
   it('includes applied science focus areas and hero copy in the bio profile', () => {
-    expect(DOSSIER_PROFILE.eyebrowName).toBe('Cassandra Karpathy');
+    expect(DOSSIER_PROFILE.eyebrowName).toBe('Cassandra Astraea');
     expect(DOSSIER_PROFILE.eyebrowNote).toBe('Applied Science Notes');
     expect(DOSSIER_PROFILE.lead).toBe(
       'A personal suite of offline-first Python and TypeScript tools, turning math foundations and decision modeling into working software.',

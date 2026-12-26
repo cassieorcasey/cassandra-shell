@@ -236,7 +236,7 @@ export function HeroDossier({
           </span>
           <a
             className="hero-desk-history"
-            href="https://github.com/cassieorcasey/csOS/commits/main"
+            href="https://github.com/csndrav/csOS/commits/main"
             target="_blank"
             rel="noopener"
           >

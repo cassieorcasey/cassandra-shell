@@ -26,7 +26,7 @@ interface Props {
 }
 
 const CONTACT_EMAIL = 'sheishirorakki@gmail.com';
-const GITHUB_URL = 'https://github.com/cassieorcasey';
+const GITHUB_URL = 'https://github.com/csndrav';
 
 export function SuiteHome({
   lang,

@@ -143,7 +143,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 - Python wajib tetap di worker supaya animasi jendela tidak patah. Jangan memindahkannya ke thread utama, dan jangan menggabungkan worker antar-tool.
 - Status engine (`EngineStatus` `'loading' | 'ready' | 'failed'`) dibaca lewat `useSyncExternalStore`. Hanya jawaban permintaan terakhir yang dipakai (pola `latest` di Calculator).
 - `PYODIDE_URL` (`https://cdn.jsdelivr.net/pyodide/v314.0.8/full/`) didefinisikan di `localkey.ts` dan diimpor oleh ketiga worker. Mengubahnya berarti mengubah ketiganya.
-- Aturan hitung dan konversi milik repo aslinya (`cassieorcasey/localkey`, `calculator`, `ideavault`) beserta tes pytest-nya. Jangan ditulis ulang di sini.
+- Aturan hitung dan konversi milik repo aslinya (`csndrav/localkey`, `calculator`, `ideavault`) beserta tes pytest-nya. Jangan ditulis ulang di sini.
 - Calculator:
   - Keypad pil memanggil `preventDefault` di `pointerdown` agar kursor tetap; kolom masukan `.calc-input` memakai `inputMode="none"`.
   - Panel ilmiah tertutup memakai `.calc-sci-panel[hidden] { display: none }`, karena `display: grid` mengalahkan atribut `hidden`.
@@ -310,7 +310,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 ### App baru di Home
 
 1. `src/types/os.ts`: tambahkan id ke union `AppId`.
-2. `src/config/apps.config.ts`: isi `id`, `name`, `tagline`, `category`, `url`, `embedMode`. Pakai origin `https://cassieorcasey.github.io` agar bridge keyboard/fokus berfungsi; pakai `'preview-card'` bila situs menolak di-frame. `featured` menentukan urutan di Home.
+2. `src/config/apps.config.ts`: isi `id`, `name`, `tagline`, `category`, `url`, `embedMode`. Pakai origin `https://csndrav.github.io` agar bridge keyboard/fokus berfungsi; pakai `'preview-card'` bila situs menolak di-frame. `featured` menentukan urutan di Home.
 3. `public/icons/<id>-mark.webp` (dipakai `AppTile`), plus `<id>.webp` seperti app lain.
 4. `src/styles/globals.css`: `--swatch-<id>` dan blok `.app-tile[data-app='<id>']` (`--mark`, `--tile-tint`, `--tile-glow`). Warna ditanyakan ke pengguna, jangan dikarang.
 5. Bar hanya memuat tab app yang berjalan (maks. `screenCapacity` per halaman), jadi app baru tidak memperlebar bar. Pastikan ikon desktop Vault masih muat dan tidak bertumpuk di `defaultLayout()` (`lib/desk.ts` + tesnya).
@@ -348,10 +348,10 @@ Berlaku untuk semua agent dan semua perubahan, sekecil apa pun.
 
 ### Identitas (bila agent yang commit & push)
 
-Author **dan** committer harus `cassieorcasey <sheishirorakki@gmail.com>`. Atur di repo ini (tanpa `--global`):
+Author **dan** committer harus `csndrav <sheishirorakki@gmail.com>`. Atur di repo ini (tanpa `--global`):
 
 ```bash
-git config user.name "cassieorcasey"
+git config user.name "csndrav"
 git config user.email "sheishirorakki@gmail.com"
 git commit -m "<pesan dari pengguna>"
 git log -1 --format='%an <%ae> | %cn <%ce>'
@@ -364,15 +364,15 @@ Variabel lingkungan `GIT_AUTHOR_*` dan `GIT_COMMITTER_*` mengalahkan `git config
 Jalankan untuk setiap commit yang baru di-push (ganti `HEAD` dengan SHA lain bila lebih dari satu):
 
 ```bash
-gh api "repos/cassieorcasey/csOS/commits/$(git rev-parse HEAD)" --jq '[.author.login, .committer.login, .commit.author.email, .commit.committer.email]'
+gh api "repos/csndrav/csOS/commits/$(git rev-parse HEAD)" --jq '[.author.login, .committer.login, .commit.author.email, .commit.committer.email]'
 ```
 
 Hasil yang benar:
 
 ```json
-["cassieorcasey","cassieorcasey","sheishirorakki@gmail.com","sheishirorakki@gmail.com"]
+["csndrav","csndrav","sheishirorakki@gmail.com","sheishirorakki@gmail.com"]
 ```
 
-`author.login` harus `cassieorcasey` (id akun 217584528). Tanpa `gh`, pakai `GET https://api.github.com/repos/cassieorcasey/csOS/commits/<sha>` (repo privat perlu autentikasi) atau tool `get_commit` bila tersedia.
+`author.login` harus `csndrav` (id akun 217584528). Tanpa `gh`, pakai `GET https://api.github.com/repos/csndrav/csOS/commits/<sha>` (repo privat perlu autentikasi) atau tool `get_commit` bila tersedia.
 
 Laporkan hasilnya ke pengguna. Bila tidak cocok, atau API tidak bisa diakses, katakan apa adanya dan jangan menyebutnya terverifikasi. Jangan rewrite history atau force push tanpa izin.

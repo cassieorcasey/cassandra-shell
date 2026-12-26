@@ -49,22 +49,22 @@ export const projects: readonly Project[] = [
     architectureNote:
       'The Chipper 1.1 Python core (with exact constraint counting and uniform rank sampling) and EFF wordlist are bundled into a dedicated Web Worker. Edits preview non-secret entropy diagnostics; secrets are issued only when you click Generate.',
     previewImage: null,
-    repo: 'cassieorcasey/localkey',
+    repo: 'csndrav/localkey',
     branch: 'main',
     version: 'Chipper 1.1',
     language: 'Python 3.10+',
     format: 'CLI + Web Tool',
-    demoUrl: 'https://cassieorcasey.github.io/localkey/',
+    demoUrl: 'https://csndrav.github.io/localkey/',
     install: {
       windows: [
-        'git clone https://github.com/cassieorcasey/localkey.git',
+        'git clone https://github.com/csndrav/localkey.git',
         'cd localkey',
         'python -m venv .venv',
         '.venv\\Scripts\\Activate.ps1',
         'pip install -e .',
       ].join('\n'),
       unix: [
-        'git clone https://github.com/cassieorcasey/localkey.git',
+        'git clone https://github.com/csndrav/localkey.git',
         'cd localkey',
         'python3 -m venv .venv',
         'source .venv/bin/activate',
@@ -88,15 +88,15 @@ export const projects: readonly Project[] = [
     architectureNote:
       'Conversions persist to vault storage before clearing the inbox so partial failures never lose an idea; Python parsing, rendering, and .md imports run off the main thread.',
     previewImage: null,
-    repo: 'cassieorcasey/ideavault',
+    repo: 'csndrav/ideavault',
     branch: 'main',
     version: 'Neuron 1.5',
     language: 'Python 3.9+',
     format: 'CLI + Web Tool',
     demoUrl: null,
     install: {
-      windows: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python idea.py add "first idea #test"'].join('\n'),
-      unix: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python3 idea.py add "first idea #test"'].join('\n'),
+      windows: ['git clone https://github.com/csndrav/ideavault.git', 'cd ideavault', 'python idea.py add "first idea #test"'].join('\n'),
+      unix: ['git clone https://github.com/csndrav/ideavault.git', 'cd ideavault', 'python3 idea.py add "first idea #test"'].join('\n'),
     },
   },
   {
@@ -114,7 +114,7 @@ export const projects: readonly Project[] = [
     architectureNote:
       'Tokenizes and evaluates expressions explicitly in Python, mapping CalcError codes cleanly while keeping only the latest worker response in sync.',
     previewImage: null,
-    repo: 'cassieorcasey/calculator',
+    repo: 'csndrav/calculator',
     branch: 'main',
     version: 'Sigma 0.1.0',
     language: 'Python 3.10+',
@@ -122,7 +122,7 @@ export const projects: readonly Project[] = [
     demoUrl: null,
     install: {
       windows: [
-        'git clone https://github.com/cassieorcasey/calculator.git',
+        'git clone https://github.com/csndrav/calculator.git',
         'cd calculator',
         'python -m venv .venv',
         '.venv\\Scripts\\Activate.ps1',
@@ -130,7 +130,7 @@ export const projects: readonly Project[] = [
         `python -c "from calculator import evaluate; print(evaluate('2sin(30)')['display'])"`,
       ].join('\n'),
       unix: [
-        'git clone https://github.com/cassieorcasey/calculator.git',
+        'git clone https://github.com/csndrav/calculator.git',
         'cd calculator',
         'python3 -m venv .venv',
         'source .venv/bin/activate',
@@ -155,7 +155,7 @@ export const projects: readonly Project[] = [
     architectureNote:
       'Runs processor.py, encoder.py, optimizer.py, search.py, codecs/ (WebP/JPEG/PNG/optional AVIF; JXL CLI omitted in browser), and pure-NumPy quality.py in a dedicated Pyodide worker (lazy-loading NumPy for non-legacy modes), cleaning temporary MemFS files in finally blocks and packing multi-file outputs into a STORE ZIP.',
     previewImage: null,
-    repo: 'cassieorcasey/chop',
+    repo: 'csndrav/chop',
     branch: 'main',
     version: 'Slice 2.0-beta.1',
     language: 'Python 3.10+',
@@ -163,14 +163,14 @@ export const projects: readonly Project[] = [
     demoUrl: null,
     install: {
       windows: [
-        'git clone https://github.com/cassieorcasey/chop.git',
+        'git clone https://github.com/csndrav/chop.git',
         'cd chop',
         'python -m pip install -r requirements.txt -r requirements-quality.txt',
         'python main.py -i ./sample -o ./output --mode visual --effort balanced --dry-run',
         'python main.py -i ./sample -o ./output --mode lossless --effort balanced',
       ].join('\n'),
       unix: [
-        'git clone https://github.com/cassieorcasey/chop.git',
+        'git clone https://github.com/csndrav/chop.git',
         'cd chop',
         'python3 -m pip install -r requirements.txt -r requirements-quality.txt',
         'python3 main.py -i ./sample -o ./output --mode visual --effort balanced --dry-run',
@@ -194,7 +194,7 @@ export const projects: readonly Project[] = [
     architectureNote:
       'Link validation, response parsing, selection rules, candidate planning, preview fields, and naming run in Python inside a dedicated Pyodide worker; network calls, Range/ETag resume, pure MP4 container/timeline/AV inspection, photo verification, SHA-256 hashing, ZIP packing, and history metadata (`tools.sift.history`) run in the page with a 500 MB cap.',
     previewImage: null,
-    repo: 'cassieorcasey/sift',
+    repo: 'csndrav/sift',
     branch: 'main',
     version: 'Basalt 1.5.0',
     language: 'Python 3.11+',
@@ -202,14 +202,14 @@ export const projects: readonly Project[] = [
     demoUrl: null,
     install: {
       windows: [
-        'git clone https://github.com/cassieorcasey/sift.git',
+        'git clone https://github.com/csndrav/sift.git',
         'cd sift',
         'python -m venv .venv',
         '.\\.venv\\Scripts\\python -m pip install ".[audio]"',
         '.\\.venv\\Scripts\\sift --web',
       ].join('\n'),
       unix: [
-        'git clone https://github.com/cassieorcasey/sift.git',
+        'git clone https://github.com/csndrav/sift.git',
         'cd sift',
         'python3 -m venv .venv',
         '.venv/bin/python -m pip install ".[audio]"',

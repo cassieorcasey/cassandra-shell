@@ -22,7 +22,7 @@ describe('deskActivity', () => {
       [
         {
           sha: '1111111abcdef',
-          html_url: 'https://github.com/cassieorcasey/csOS/commit/1111111abcdef',
+          html_url: 'https://github.com/csndrav/csOS/commit/1111111abcdef',
           commit: {
             message: 'update Sift to Basalt 1.6.0\n\nDetails line',
             author: { date: '2026-12-24T04:00:00Z' },
@@ -54,10 +54,10 @@ describe('deskActivity', () => {
       shortSha: '1111111',
       message: 'update Sift to Basalt 1.6.0',
       dateIso: '2026-12-24T04:00:00Z',
-      url: 'https://github.com/cassieorcasey/csOS/commit/1111111abcdef',
+      url: 'https://github.com/csndrav/csOS/commit/1111111abcdef',
       projectId: 'sift',
     });
-    expect(items[1].url).toBe('https://github.com/cassieorcasey/csOS/commit/2222222abcdef');
+    expect(items[1].url).toBe('https://github.com/csndrav/csOS/commit/2222222abcdef');
     expect(items[1].projectId).toBe('chop');
   });
 
@@ -77,7 +77,7 @@ describe('deskActivity', () => {
     expect(FALLBACK_DESK_COMMITS.length).toBe(2);
     for (const item of FALLBACK_DESK_COMMITS) {
       expect(item.shortSha.length).toBe(7);
-      expect(item.url.startsWith('https://github.com/cassieorcasey/csOS/commit/')).toBe(true);
+      expect(item.url.startsWith('https://github.com/csndrav/csOS/commit/')).toBe(true);
     }
   });
 });

@@ -2,7 +2,7 @@
 
 [English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
 
-Live: https://cassieorcasey.github.io/csOS/
+Live: https://csndrav.github.io/csOS/
 
 ---
 
@@ -45,7 +45,7 @@ Opening an app:
 
 - The window grows out of the card (the tile-to-window morph, 280 ms, cancellable) and goes back into the card when closed.
 - Apps are iframes. They are never reloaded when you move between windows or screens.
-- Apps hosted on `cassieorcasey.github.io/<repo>/` share the origin, so login sessions and keyboard shortcuts keep working inside the window.
+- Apps hosted on `csndrav.github.io/<repo>/` share the origin, so login sessions and keyboard shortcuts keep working inside the window.
 
 Working with several windows:
 
@@ -75,8 +75,8 @@ The second desktop has a large running clock. Click the date to switch between W
 | Tool | What it does |
 | --- | --- |
 | LocalKey | Generates passwords with LocalKey's Python code. It refuses weak ones. |
-| Calculator | A scientific calculator with its own parser and no `eval`, taken from `cassieorcasey/calculator`. |
-| IdeaVault | Capture ideas fast and turn them into markdown notes, using the core of `cassieorcasey/ideavault`. Notes are stored in your browser. |
+| Calculator | A scientific calculator with its own parser and no `eval`, taken from `csndrav/calculator`. |
+| IdeaVault | Capture ideas fast and turn them into markdown notes, using the core of `csndrav/ideavault`. Notes are stored in your browser. |
 | Chop (`Media Tools`) | Shrinks images, adds a text or transparent PNG mark, and saves them as WebP with Pillow in Pyodide. Multiple files download as a ZIP. |
 
 IdeaVault details:
@@ -187,7 +187,7 @@ Membuka aplikasi:
 
 - Jendela tumbuh dari kartunya (morph tile ke jendela, 280 ms, bisa dibatalkan) dan kembali ke kartu saat ditutup.
 - Aplikasi berupa iframe. Iframe tidak dimuat ulang saat kamu berpindah jendela atau layar.
-- Aplikasi yang ada di `cassieorcasey.github.io/<repo>/` berbagi origin, jadi sesi login dan pintasan keyboard tetap jalan di dalam jendela.
+- Aplikasi yang ada di `csndrav.github.io/<repo>/` berbagi origin, jadi sesi login dan pintasan keyboard tetap jalan di dalam jendela.
 
 Bekerja dengan beberapa jendela:
 
@@ -217,8 +217,8 @@ Desktop kedua punya jam besar yang berjalan. Klik tanggalnya untuk berganti anta
 | Alat | Fungsinya |
 | --- | --- |
 | LocalKey | Membuat password dengan kode Python LocalKey. Password lemah ditolak. |
-| Calculator | Kalkulator ilmiah dengan parser sendiri dan tanpa `eval`, dari `cassieorcasey/calculator`. |
-| IdeaVault | Catat ide dengan cepat lalu ubah jadi catatan markdown, memakai inti `cassieorcasey/ideavault`. Catatan disimpan di browsermu. |
+| Calculator | Kalkulator ilmiah dengan parser sendiri dan tanpa `eval`, dari `csndrav/calculator`. |
+| IdeaVault | Catat ide dengan cepat lalu ubah jadi catatan markdown, memakai inti `csndrav/ideavault`. Catatan disimpan di browsermu. |
 | Chop (`Media Tools`) | Mengecilkan gambar, memberi watermark teks atau PNG transparan, dan menyimpannya ke WebP memakai Pillow di Pyodide. Banyak file bisa diunduh sekaligus sebagai ZIP. |
 
 Rincian IdeaVault:

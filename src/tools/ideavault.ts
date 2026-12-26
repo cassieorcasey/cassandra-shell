@@ -1,7 +1,7 @@
 import type { EngineStatus } from './localkeyEngine';
 import { toolStorageKey } from './storage';
 
-export const CORE_URL = 'https://cassieorcasey.github.io/ideavault/py/ideavault/';
+export const CORE_URL = 'https://csndrav.github.io/ideavault/py/ideavault/';
 export const CORE_FILES = ['__init__.py', 'core.py'] as const;
 
 export const INBOX_KEY = toolStorageKey('ideavault', 'inbox');

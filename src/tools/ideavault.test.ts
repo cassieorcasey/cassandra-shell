@@ -50,7 +50,7 @@ const idea = (id: string, ts: string, text = id): Idea => ({ id, ts, text });
 
 describe('ideavault core location', () => {
   it('points at the published Python core', () => {
-    expect(CORE_URL).toBe('https://cassieorcasey.github.io/ideavault/py/ideavault/');
+    expect(CORE_URL).toBe('https://csndrav.github.io/ideavault/py/ideavault/');
     expect(CORE_FILES).toEqual(['__init__.py', 'core.py']);
   });
 });

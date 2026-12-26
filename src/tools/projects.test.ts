@@ -69,9 +69,9 @@ test('every project provides complete editorial metadata and two highlights', ()
 
 test('LocalKey links point at its repo on main', () => {
   const lk = projects.find((p) => p.id === 'localkey')!;
-  expect(readmeUrl(lk)).toBe('https://raw.githubusercontent.com/cassieorcasey/localkey/main/README.md');
-  expect(zipUrl(lk)).toBe('https://github.com/cassieorcasey/localkey/archive/refs/heads/main.zip');
-  expect(repoUrl(lk)).toBe('https://github.com/cassieorcasey/localkey');
+  expect(readmeUrl(lk)).toBe('https://raw.githubusercontent.com/csndrav/localkey/main/README.md');
+  expect(zipUrl(lk)).toBe('https://github.com/csndrav/localkey/archive/refs/heads/main.zip');
+  expect(repoUrl(lk)).toBe('https://github.com/csndrav/localkey');
 });
 
 test('search finds the calculator by name or tagline', () => {
@@ -81,8 +81,8 @@ test('search finds the calculator by name or tagline', () => {
 
 test('Calculator links point at its repo on main, with no separate web demo', () => {
   const c = projects.find((p) => p.id === 'calculator')!;
-  expect(readmeUrl(c)).toBe('https://raw.githubusercontent.com/cassieorcasey/calculator/main/README.md');
-  expect(zipUrl(c)).toBe('https://github.com/cassieorcasey/calculator/archive/refs/heads/main.zip');
+  expect(readmeUrl(c)).toBe('https://raw.githubusercontent.com/csndrav/calculator/main/README.md');
+  expect(zipUrl(c)).toBe('https://github.com/csndrav/calculator/archive/refs/heads/main.zip');
   expect(c.demoUrl).toBeNull();
   expect(c.install.unix).toContain('pip install -e .');
   expect(c.install.windows).toContain('.venv\\Scripts\\Activate.ps1');
@@ -92,32 +92,32 @@ test('IdeaVault is listed, points at its repo, and installs without dependencies
   const iv = projects.find((p) => p.id === 'ideavault')!;
   expect(iv).toBeDefined();
   expect(names('markdown')).toContain('IdeaVault');
-  expect(readmeUrl(iv)).toBe('https://raw.githubusercontent.com/cassieorcasey/ideavault/main/README.md');
+  expect(readmeUrl(iv)).toBe('https://raw.githubusercontent.com/csndrav/ideavault/main/README.md');
   expect(iv.demoUrl).toBeNull();
   expect(iv.install.windows).toContain('python idea.py add');
   expect(iv.install.unix).toContain('python3 idea.py add');
 });
 
-test('Sift is listed in Projects, runs locally, and points at cassieorcasey/sift', () => {
+test('Sift is listed in Projects, runs locally, and points at csndrav/sift', () => {
   const sift = projects.find((p) => p.id === 'sift')!;
   expect(sift).toBeDefined();
   expect(sift.pillar).toBe('system');
   expect(sift.featuredInHero).toBe(false);
   expect(sift.demoUrl).toBeNull();
-  expect(repoUrl(sift)).toBe('https://github.com/cassieorcasey/sift');
+  expect(repoUrl(sift)).toBe('https://github.com/csndrav/sift');
   expect(isRunnable('sift')).toBe(true);
 });
 
-test('Chop is listed in Projects, runs locally, and points at cassieorcasey/chop', () => {
+test('Chop is listed in Projects, runs locally, and points at csndrav/chop', () => {
   const chop = projects.find((p) => p.id === 'chop')!;
   expect(chop).toBeDefined();
   expect(chop.pillar).toBe('system');
   expect(chop.featuredInHero).toBe(false);
   expect(chop.featured).toBe(false);
   expect(chop.demoUrl).toBeNull();
-  expect(readmeUrl(chop)).toBe('https://raw.githubusercontent.com/cassieorcasey/chop/main/README.md');
-  expect(zipUrl(chop)).toBe('https://github.com/cassieorcasey/chop/archive/refs/heads/main.zip');
-  expect(repoUrl(chop)).toBe('https://github.com/cassieorcasey/chop');
+  expect(readmeUrl(chop)).toBe('https://raw.githubusercontent.com/csndrav/chop/main/README.md');
+  expect(zipUrl(chop)).toBe('https://github.com/csndrav/chop/archive/refs/heads/main.zip');
+  expect(repoUrl(chop)).toBe('https://github.com/csndrav/chop');
   expect(chop.install.windows).toContain('requirements.txt');
   expect(chop.install.unix).toContain('python3 main.py');
 });

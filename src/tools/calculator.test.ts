@@ -100,7 +100,7 @@ describe('calculator settings', () => {
     expect(Object.keys(MESSAGES).sort()).toEqual(['domain', 'no_ans', 'other', 'syntax', 'too_big']);
   });
   it('loads the published Python core', () => {
-    expect(CORE_URL).toBe('https://cassieorcasey.github.io/calculator/py/calculator/');
+    expect(CORE_URL).toBe('https://csndrav.github.io/calculator/py/calculator/');
     expect(CORE_FILES).toEqual(['__init__.py', 'parser.py', 'evaluate.py']);
   });
 });

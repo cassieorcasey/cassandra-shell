@@ -20,7 +20,7 @@ export const MESSAGES_ID: Record<CalcErrorCode, string> = {
 
 export const calcMessages = (lang: 'en' | 'id'): Record<CalcErrorCode, string> => (lang === 'id' ? MESSAGES_ID : MESSAGES);
 
-export const CORE_URL = 'https://cassieorcasey.github.io/calculator/py/calculator/';
+export const CORE_URL = 'https://csndrav.github.io/calculator/py/calculator/';
 export const CORE_FILES = ['__init__.py', 'parser.py', 'evaluate.py'] as const;
 
 export const ANGLE_KEY = toolStorageKey('calculator', 'angle');

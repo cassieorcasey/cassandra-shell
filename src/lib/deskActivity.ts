@@ -1,7 +1,7 @@
 import type { CatalogProjectId } from '../config/catalog';
 import type { HomeLang } from './homeCopy';
 
-export const DESK_REPO = 'cassieorcasey/csOS';
+export const DESK_REPO = 'csndrav/csOS';
 export const DESK_COMMITS_URL = `https://api.github.com/repos/${DESK_REPO}/commits?per_page=8`;
 export const DESK_POLL_MS = 5 * 60 * 1000;
 

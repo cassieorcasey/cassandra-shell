@@ -193,7 +193,7 @@ describe('localkey options', () => {
   });
   it('keeps shared Pyodide URL and legacy core constants', () => {
     expect(PYODIDE_URL).toBe('https://cdn.jsdelivr.net/pyodide/v314.0.8/full/');
-    expect(CORE_URL).toBe('https://cassieorcasey.github.io/localkey/py/localkey/');
+    expect(CORE_URL).toBe('https://csndrav.github.io/localkey/py/localkey/');
     expect(CORE_FILES).toEqual(['__init__.py', 'entropy.py', 'generators.py']);
   });
 });

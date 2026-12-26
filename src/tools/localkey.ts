@@ -116,7 +116,7 @@ export const SEPARATORS: readonly Separator[] = ['-', ' ', '.', '_'];
 export const LANG_KEY = toolStorageKey('localkey', 'lang');
 
 export const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-export const CORE_URL = 'https://cassieorcasey.github.io/localkey/py/localkey/';
+export const CORE_URL = 'https://csndrav.github.io/localkey/py/localkey/';
 export const CORE_FILES = ['__init__.py', 'entropy.py', 'generators.py'] as const;
 
 export function enabledClasses(o: Options): CharClass[] {

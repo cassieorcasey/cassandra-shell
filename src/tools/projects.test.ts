@@ -191,7 +191,7 @@ test('Media Tools subfolder nests inside Python Tools and holds Chop and Sift', 
 
 test('each tool and catalog project carries its official named version', () => {
   expect(runnables.map((r) => [r.id, r.version])).toEqual([
-    ['localkey', 'Chipper 1.0'],
+    ['localkey', 'Chipper 1.1'],
     ['calculator', 'Sigma 0.1.0'],
     ['ideavault', 'Neuron 1.5'],
     ['chop', 'Slice 2.0-beta.1'],
@@ -199,7 +199,7 @@ test('each tool and catalog project carries its official named version', () => {
     ['vertex', 'Vector 0.1.0'],
   ]);
   expect(projects.map((p) => [p.id, p.version])).toEqual([
-    ['localkey', 'Chipper 1.0'],
+    ['localkey', 'Chipper 1.1'],
     ['ideavault', 'Neuron 1.5'],
     ['calculator', 'Sigma 0.1.0'],
     ['chop', 'Slice 2.0-beta.1'],

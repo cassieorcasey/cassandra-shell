@@ -1,8 +1,9 @@
 import math
 
+from .constraints import NormalizedPolicy
 from .errors import InvalidPolicy, UnsatisfiablePolicy
 from .generators import AMBIGUOUS, DIGITS, LOWERCASE, SYMBOLS, UPPERCASE
-from .models import PhraseRequest, RandomRequest, Request
+from .models import ClassLimit, PhraseRequest, RandomRequest, Request
 
 CLASSES = {
     "lowercase": LOWERCASE,
@@ -80,8 +81,55 @@ def random_pool(r: RandomRequest) -> tuple[str, list[frozenset[str]]]:
     pool = "".join(c for c in chars if c not in excluded)
     groups = [frozenset(pool).intersection(CLASSES[n]) for n in required]
     if not pool or not all(groups):
-        raise UnsatisfiablePolicy("Alfabet atau kelas wajib kosong.")
+        raise UnsatisfiablePolicy(
+            "Alfabet atau kelas wajib kosong.", reason_code="empty_class"
+        )
     return pool, groups
+
+
+def normalize_random(r: RandomRequest) -> NormalizedPolicy:
+    limits: dict[str, ClassLimit] = {}
+    if not isinstance(r.class_limits, tuple):
+        raise InvalidPolicy("Aturan kelas tidak valid.", reason_code="invalid_quota")
+    for limit in r.class_limits:
+        if (
+            not isinstance(limit, ClassLimit)
+            or not isinstance(limit.name, str)
+            or limit.name not in CLASSES
+            or limit.name in limits
+            or type(limit.min_count) is not int
+            or not 0 <= limit.min_count <= 256
+            or (
+                limit.max_count is not None
+                and (
+                    type(limit.max_count) is not int
+                    or not limit.min_count <= limit.max_count <= 256
+                )
+            )
+        ):
+            raise InvalidPolicy(
+                "Aturan kelas tidak valid.", reason_code="invalid_quota"
+            )
+        limits[limit.name] = limit
+    pool, required = random_pool(r)
+    groups = tuple("".join(c for c in pool if c in chars) for chars in CLASSES.values())
+    mins: list[int] = []
+    maxs: list[int] = []
+    for name, group in zip(CLASSES, groups, strict=True):
+        limit = limits.get(name, ClassLimit(name))
+        low = max(limit.min_count, int(any(set(group) == req for req in required)))
+        high = limit.max_count if limit.max_count is not None else 256
+        if not group and low:
+            raise UnsatisfiablePolicy(
+                "Kelas minimum kosong.", reason_code="empty_class"
+            )
+        if low > high:
+            raise UnsatisfiablePolicy(
+                "Aturan kelas bertentangan.", reason_code="conflicting_quota"
+            )
+        mins.append(low)
+        maxs.append(high if group else 0)
+    return NormalizedPolicy(groups, tuple(map(len, groups)), tuple(mins), tuple(maxs))
 
 
 def validate_phrase(r: PhraseRequest) -> None:

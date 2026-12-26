@@ -1,6 +1,7 @@
 import { PYODIDE_URL, toChipperRequest, type KeyResult, type Options } from './localkey';
 import initSource from './localkey/__init__.py?raw';
 import browserSource from './localkey/browser.py?raw';
+import constraintsSource from './localkey/constraints.py?raw';
 import effSource from './localkey/data/wordlists/eff.txt?raw';
 import effLicenseSource from './localkey/data/wordlists/LICENSES/EFF.txt?raw';
 import effMetaSource from './localkey/data/wordlists/metadata.json?raw';
@@ -42,6 +43,7 @@ const ROOT = '/localkey_core';
 const BUNDLED_FILES: readonly (readonly [string, string])[] = [
   ['__init__.py', initSource],
   ['browser.py', browserSource],
+  ['constraints.py', constraintsSource],
   ['engine.py', engineSource],
   ['entropy.py', entropySource],
   ['errors.py', errorsSource],
@@ -72,8 +74,8 @@ if "${ROOT}" not in sys.path:
 import localkey
 from localkey.browser import dispatch
 from localkey.wordlists import load_words
-if localkey.__version__ != "1.0.0" or len(load_words()) != 7776:
-    raise ImportError("Chipper 1.0 verification failed")
+if localkey.__version__ != "1.1.0" or len(load_words()) != 7776:
+    raise ImportError("Chipper 1.1 verification failed")
 import secrets
 _ = secrets.SystemRandom().getrandbits(32)
 del _`);

@@ -21,10 +21,9 @@ def generate(request: RandomRequest | PhraseRequest) -> GenerationResult:
                 source,
             )
         else:
-            assert isinstance(prepared.pool, str)
-            value = generators.sample(
-                prepared.pool, prepared.groups, p.effective_length, source
-            )
+            assert prepared.counter is not None and prepared.root is not None
+            rank = generators.draw_rank(p.entropy.possibilities)
+            value = prepared.counter.unrank(prepared.root, rank)
     except Exception:
         raise GenerationExhausted(
             "Generasi gagal. Periksa sumber acak atau aturan."

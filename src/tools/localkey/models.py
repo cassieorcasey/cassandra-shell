@@ -11,6 +11,13 @@ class Request:
 
 
 @dataclass(frozen=True)
+class ClassLimit:
+    name: str
+    min_count: int = 0
+    max_count: int | None = None
+
+
+@dataclass(frozen=True)
 class RandomRequest(Request):
     length: int | None = None
     min_length: int = 1
@@ -20,6 +27,7 @@ class RandomRequest(Request):
     exclude_ambiguous: bool = False
     forbidden_characters: str = ""
     alphabet: str | None = None
+    class_limits: tuple[ClassLimit, ...] = field(default=(), kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -41,6 +49,17 @@ class GenerationPlan:
     target_bits: float | None
     minimum_bits: float
     pool_size: int
+    sampling_strategy: str = field(default="unspecified", kw_only=True)
+
+    @property
+    def minimum_margin_bits(self) -> float:
+        return self.entropy.final_bits - self.minimum_bits
+
+    @property
+    def target_margin_bits(self) -> float | None:
+        if self.target_bits is None:
+            return None
+        return self.entropy.final_bits - self.target_bits
 
     @property
     def accepted(self) -> bool:

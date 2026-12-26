@@ -6,19 +6,26 @@ import {
   LOCALKEY_VERSION,
   PYODIDE_URL,
   STRINGS,
+  activeClassLimits,
   clampLength,
+  clampQuota,
   clampTarget,
   clampWords,
+  emptyClassLimits,
   enabledClasses,
+  formatKeyError,
+  formatMargin,
+  hasActiveClassLimits,
   pickLang,
+  strategyLabel,
   strengthEn,
   toChipperRequest,
   validate,
 } from './localkey';
 
 describe('localkey options', () => {
-  it('uses Chipper 1.0 and exposes expected defaults', () => {
-    expect(LOCALKEY_VERSION).toBe('Chipper 1.0');
+  it('uses Chipper 1.1 and exposes expected defaults', () => {
+    expect(LOCALKEY_VERSION).toBe('Chipper 1.1');
     expect(DEFAULTS).toEqual({
       mode: 'random',
       policy: 'fixed',
@@ -31,6 +38,7 @@ describe('localkey options', () => {
       symbols: true,
       requireEach: true,
       excludeAmbiguous: false,
+      classLimits: emptyClassLimits(),
       separator: '-',
       capitalization: 'none',
       strict: false,
@@ -45,13 +53,20 @@ describe('localkey options', () => {
     expect(validate({ ...DEFAULTS, length: 3, requireEach: false })).toBeNull();
     expect(validate({ ...DEFAULTS, length: 3, policy: 'target' })).toBeNull();
   });
+  it('rejects conflicting min/max class quotas only for enabled classes in random mode', () => {
+    const conflict = { ...emptyClassLimits(), digits: { min: 5, max: 3 } };
+    expect(validate({ ...DEFAULTS, classLimits: conflict })).toBe('quotaConflict');
+    expect(validate({ ...DEFAULTS, digits: false, classLimits: conflict })).toBeNull();
+    expect(validate({ ...DEFAULTS, mode: 'phrase', classLimits: conflict })).toBeNull();
+    expect(validate({ ...DEFAULTS, classLimits: { ...emptyClassLimits(), digits: { min: 4, max: 4 } } })).toBeNull();
+  });
   it('accepts the defaults', () => {
     expect(validate(DEFAULTS)).toBeNull();
   });
   it('lists enabled character classes in canonical order', () => {
     expect(enabledClasses({ ...DEFAULTS, uppercase: false, digits: false })).toEqual(['lowercase', 'symbols']);
   });
-  it('clamps length, words, and target bits with fallbacks', () => {
+  it('clamps length, words, target bits, and quotas with fallbacks', () => {
     expect(clampLength(2)).toBe(4);
     expect(clampLength(99)).toBe(64);
     expect(clampLength(Number.NaN)).toBe(20);
@@ -64,14 +79,56 @@ describe('localkey options', () => {
     expect(clampTarget(512)).toBe(256);
     expect(clampTarget(Number.NaN)).toBe(128);
     expect(clampTarget(96.4)).toBe(96);
+    expect(clampQuota(-2)).toBe(0);
+    expect(clampQuota(300)).toBe(256);
+    expect(clampQuota(Number.NaN)).toBe(0);
+    expect(clampQuota(4.9)).toBe(4);
   });
-  it('builds Chipper 1.0 requests for random and passphrase policies', () => {
+  it('builds active class_limits only for enabled classes with non-default bounds', () => {
+    expect(hasActiveClassLimits(DEFAULTS)).toBe(false);
+    const opts = {
+      ...DEFAULTS,
+      uppercase: false,
+      classLimits: {
+        ...emptyClassLimits(),
+        uppercase: { min: 2, max: 5 },
+        digits: { min: 4, max: 4 },
+        symbols: { min: 1, max: null },
+      },
+    };
+    expect(hasActiveClassLimits(opts)).toBe(true);
+    expect(activeClassLimits(opts)).toEqual([
+      { name: 'digits', min_count: 4, max_count: 4 },
+      { name: 'symbols', min_count: 1 },
+    ]);
+    expect(activeClassLimits({ ...opts, mode: 'phrase' })).toEqual([]);
+  });
+  it('builds Chipper 1.1 requests for random, quota, and passphrase policies', () => {
     expect(toChipperRequest(DEFAULTS)).toEqual({
       mode: 'random',
       strict: false,
       enabled_classes: ['lowercase', 'uppercase', 'digits', 'symbols'],
       required_classes: ['lowercase', 'uppercase', 'digits', 'symbols'],
       exclude_ambiguous: false,
+      min_length: 1,
+      max_length: 256,
+      length: 20,
+    });
+    expect(
+      toChipperRequest({
+        ...DEFAULTS,
+        classLimits: { ...emptyClassLimits(), digits: { min: 4, max: 4 }, symbols: { min: 0, max: 2 } },
+      }),
+    ).toEqual({
+      mode: 'random',
+      strict: false,
+      enabled_classes: ['lowercase', 'uppercase', 'digits', 'symbols'],
+      required_classes: ['lowercase', 'uppercase', 'digits', 'symbols'],
+      exclude_ambiguous: false,
+      class_limits: [
+        { name: 'digits', min_count: 4, max_count: 4 },
+        { name: 'symbols', min_count: 0, max_count: 2 },
+      ],
       min_length: 1,
       max_length: 256,
       length: 20,
@@ -106,6 +163,25 @@ describe('localkey options', () => {
       max_words: 32,
       target_bits: 90,
     });
+  });
+  it('formats strategy labels, margins, and Chipper 1.1 error reasons', () => {
+    expect(strategyLabel('exact-unrank', STRINGS.en)).toBe('exact');
+    expect(strategyLabel('independent-words', STRINGS.id)).toBe('kata');
+    expect(strategyLabel('unspecified', STRINGS.en)).toBeNull();
+    expect(formatMargin(48.12, 'min')).toBe('min +48.1');
+    expect(formatMargin(-0.01, 'target')).toBe('target +0.0');
+    expect(formatMargin(-2.34, 'target')).toBe('target -2.3');
+    expect(formatMargin(null, 'target')).toBeNull();
+    expect(
+      formatKeyError({ ok: false, kind: 'ResourceError', reason: 'constraint_budget_exceeded' }, STRINGS.en),
+    ).toBe(STRINGS.en.constraint_budget_exceeded);
+    expect(
+      formatKeyError({ ok: false, kind: 'UnsatisfiablePolicy', reason: 'target_unreachable', maximum: 112.36 }, STRINGS.id),
+    ).toBe(`${STRINGS.id.target_unreachable} (maks 112.4 bit)`);
+    expect(
+      formatKeyError({ ok: false, kind: 'UnsatisfiablePolicy', reason: 'conflicting_quota' }, STRINGS.en),
+    ).toBe(STRINGS.en.conflicting_quota);
+    expect(formatKeyError({ ok: false, kind: 'BelowMinimumEntropy' }, STRINGS.en)).toBe(STRINGS.en.BelowMinimumEntropy);
   });
   it('maps Indonesian and English strength labels', () => {
     expect(strengthEn('lemah')).toBe('weak');

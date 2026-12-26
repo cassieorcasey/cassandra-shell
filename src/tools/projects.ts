@@ -44,14 +44,14 @@ export const projects: readonly Project[] = [
     featured: true,
     outcomeTitle: 'Strong passwords and EFF passphrases planned offline in a Web Worker.',
     summary:
-      'Browser password tools often rely on shallow regex checks or external APIs. LocalKey runs Chipper 1.0 locally via Pyodide, calculating exact entropy for random passwords and EFF passphrases before issuing a secret on demand.',
-    highlights: ['Random + EFF passphrases', 'Target-bits entropy planner'],
+      'Browser password tools often rely on shallow regex checks or external APIs. LocalKey runs Chipper 1.1 locally via Pyodide, counting valid constrained passwords exactly with integer DP and sampling uniformly before issuing a secret on demand.',
+    highlights: ['Per-class quotas & exact DP', 'Random + EFF passphrases'],
     architectureNote:
-      'The Chipper 1.0 Python core and EFF wordlist are bundled into a dedicated Web Worker. Edits preview non-secret entropy metadata; secrets are issued only when you click Generate.',
+      'The Chipper 1.1 Python core (with exact constraint counting and uniform rank sampling) and EFF wordlist are bundled into a dedicated Web Worker. Edits preview non-secret entropy diagnostics; secrets are issued only when you click Generate.',
     previewImage: null,
     repo: 'cassieorcasey/localkey',
     branch: 'main',
-    version: 'Chipper 1.0',
+    version: 'Chipper 1.1',
     language: 'Python 3.10+',
     format: 'CLI + Web Tool',
     demoUrl: 'https://cassieorcasey.github.io/localkey/',

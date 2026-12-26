@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from . import PhraseRequest, RandomRequest, generate, plan
+from . import ClassLimit, PhraseRequest, RandomRequest, generate, plan
 from .errors import GenerationExhausted, InvalidPolicy, PolicyError, ResourceError
 
 
@@ -20,6 +20,20 @@ def dispatch(payload: str, issue: bool) -> dict[str, object]:
                 if not isinstance(options[key], list):
                     raise InvalidPolicy
                 options[key] = tuple(options[key])
+        if "class_limits" in options:
+            raw = options["class_limits"]
+            if mode != "random" or not isinstance(raw, list):
+                raise InvalidPolicy(reason_code="invalid_quota")
+            limits = []
+            for item in raw:
+                if (
+                    not isinstance(item, dict)
+                    or "name" not in item
+                    or not set(item) <= {"name", "min_count", "max_count"}
+                ):
+                    raise InvalidPolicy(reason_code="invalid_quota")
+                limits.append(ClassLimit(**item))
+            options["class_limits"] = tuple(limits)
         if any(v is None for v in options.values()):
             raise InvalidPolicy
         r: RandomRequest | PhraseRequest
@@ -45,13 +59,25 @@ def dispatch(payload: str, issue: bool) -> dict[str, object]:
             target=p.target_bits,
             minimum=p.minimum_bits,
             size=p.pool_size,
+            strategy=p.sampling_strategy,
+            minimumMarginBits=p.minimum_margin_bits,
+            targetMarginBits=p.target_margin_bits,
+            possibilities=str(h.possibilities),
+            reason=None,
         )
         if result:
             response["value"] = result.value
         return response
     except PolicyError as exc:
-        return dict(ok=False, kind=type(exc).__name__, maximum=exc.maximum_bits)
-    except (ResourceError, GenerationExhausted) as exc:
+        return dict(
+            ok=False,
+            kind=type(exc).__name__,
+            maximum=exc.maximum_bits,
+            reason=exc.reason_code,
+        )
+    except ResourceError as exc:
+        return dict(ok=False, kind=type(exc).__name__, reason=exc.reason_code)
+    except GenerationExhausted as exc:
         return dict(ok=False, kind=type(exc).__name__)
     except (TypeError, ValueError, KeyError):
         return dict(ok=False, kind="InvalidPolicy")

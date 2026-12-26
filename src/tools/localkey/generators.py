@@ -131,6 +131,10 @@ def sample(
     raise RuntimeError("Batas percobaan tercapai.")
 
 
+def draw_rank(total: int) -> int:
+    return secrets.randbelow(total)
+
+
 def phrase(
     words: tuple[str, ...],
     length: int,

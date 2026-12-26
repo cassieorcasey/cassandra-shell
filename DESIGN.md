@@ -69,7 +69,7 @@ Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/ind
 
 - **Primary OS & Display (`--font-body`)**: `'Bricolage Grotesque', system-ui, sans-serif` (`400–700`) sebagai suara utama dan seragam dari Island, Hero, Folder, Jam, hingga isi seluruh 6 tool.
 - **Poetic Accent (`--font-serif`)**: `'Fraunces', Georgia, serif` (italic/soft) khusus kalimat sapaan, kutipan marginalia, dan catatan artikel *Dossier* — agar sisi editorial manusiawi `csOS` tetap terasa.
-- **Mono & Data (`--font-mono`)**: `'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` (`400–600`) untuk kode, password, ekspresi matematika, badge versi (`Chipper 1.0`, `Sigma 0.1.0`, `Neuron 1.5`, `Vector 0.1.0`, `Slice 2.0-beta.1`, `Basalt 1.5.0`), dan toggle `EN | ID`.
+- **Mono & Data (`--font-mono`)**: `'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` (`400–600`) untuk kode, password, ekspresi matematika, badge versi (`Chipper 1.1`, `Sigma 0.1.0`, `Neuron 1.5`, `Vector 0.1.0`, `Slice 2.0-beta.1`, `Basalt 1.5.0`), dan toggle `EN | ID`.
 
 | Peran | Font | Ukuran | Weight | Line Height / Tracking |
 |---|---|---|---|---|

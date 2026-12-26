@@ -2,13 +2,21 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getPresetById } from '../config/catalog';
 import type { HomeLang } from '../lib/homeCopy';
 import {
+  activeClassLimits,
   clampLength,
+  clampQuota,
   clampTarget,
   clampWords,
   DEFAULTS,
+  emptyClassLimits,
+  formatKeyError,
+  formatMargin,
   LENGTH_MAX,
   LENGTH_MIN,
+  QUOTA_MAX,
+  QUOTA_MIN,
   SEPARATORS,
+  strategyLabel,
   strengthEn,
   STRINGS,
   TARGET_MAX,
@@ -16,6 +24,7 @@ import {
   validate,
   WORD_MAX,
   WORD_MIN,
+  type CharClass,
   type KeyResult,
   type Options,
   type Separator,
@@ -106,6 +115,26 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
     setTargetText(String(targetBits));
     set('targetBits', targetBits);
   };
+  const setQuota = (cls: CharClass, bound: 'min' | 'max', raw: string) => {
+    const trimmed = raw.trim();
+    clearSecret();
+    setOpts((o) => {
+      const prev = o.classLimits[cls];
+      if (bound === 'min') {
+        const min = trimmed === '' ? 0 : clampQuota(parseInt(trimmed, 10));
+        if (prev.min === min) return o;
+        return { ...o, classLimits: { ...o.classLimits, [cls]: { ...prev, min } } };
+      }
+      const max = trimmed === '' ? null : clampQuota(parseInt(trimmed, 10));
+      if (prev.max === max) return o;
+      return { ...o, classLimits: { ...o.classLimits, [cls]: { ...prev, max } } };
+    });
+  };
+  const resetQuotas = () => {
+    if (activeClassLimits(opts).length === 0) return;
+    clearSecret();
+    setOpts((o) => ({ ...o, classLimits: emptyClassLimits() }));
+  };
 
   const handleGenerate = () => {
     if (invalid || status !== 'ready' || !canGenerate) return;
@@ -147,8 +176,8 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
   const errorText = (() => {
     if (invalid) return t[invalid];
     if (planFailed || secretState.failed) return t.other;
-    if (isPlanFresh && plan && !plan.ok) return plan.kind !== 'accepted' ? t[plan.kind] : t.other;
-    if (secretState.result && !secretState.result.ok) return secretState.result.kind !== 'accepted' ? t[secretState.result.kind] : t.other;
+    if (isPlanFresh && plan && !plan.ok) return formatKeyError(plan, t);
+    if (secretState.result && !secretState.result.ok) return formatKeyError(secretState.result, t);
     return null;
   })();
 
@@ -157,9 +186,18 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
   if (plan?.ok) {
     if (typeof plan.length === 'number') metaParts.push(String(plan.length));
     if (typeof plan.size === 'number') metaParts.push(`${t.pool} ${plan.size}`);
+    const strat = strategyLabel(plan.strategy, t);
+    if (strat) metaParts.push(strat);
+    const margin =
+      plan.target !== null && plan.target !== undefined
+        ? formatMargin(plan.targetMarginBits, t.marginTarget)
+        : formatMargin(plan.minimumMarginBits, t.marginMin);
+    if (margin) metaParts.push(margin);
     if (typeof plan.penalty === 'number' && Math.abs(plan.penalty) >= 0.01) metaParts.push(`${t.penalty} -${plan.penalty.toFixed(2)}`);
     if (typeof plan.extra === 'number' && plan.extra >= 0.01) metaParts.push(`${t.extra} +${plan.extra.toFixed(2)}`);
   }
+  const metaTitle = plan?.ok && plan.possibilities ? `${t.possibilities}: ${plan.possibilities}` : undefined;
+  const activeQuotaCount = activeClassLimits(opts).length;
 
   const sliderKind = opts.policy === 'target' ? 'target' : opts.mode === 'phrase' ? 'words' : 'length';
   const sliderId = sliderKind === 'target' ? 'lk-target' : sliderKind === 'words' ? 'lk-words' : 'lk-len';
@@ -249,7 +287,11 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
                 t.loading
               ) : null}
             </p>
-            {metaParts.length > 0 && <p className="lk-meta">{metaParts.join(' · ')}</p>}
+            {metaParts.length > 0 && (
+              <p className="lk-meta" title={metaTitle}>
+                {metaParts.join(' · ')}
+              </p>
+            )}
           </div>
         )}
 
@@ -330,6 +372,55 @@ export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; prese
               <input type="checkbox" role="switch" checked={opts.requireEach} onChange={(e) => set('requireEach', e.target.checked)} />
               <span>{t.requireEach}</span>
             </label>
+
+            <details className="lk-quotas">
+              <summary className="lk-quotas-summary">
+                <span className="lk-label">{t.quotas}</span>
+                {activeQuotaCount > 0 && <span className="lk-quotas-badge">{activeQuotaCount}</span>}
+              </summary>
+              <div className="lk-quotas-body">
+                <div className="lk-quotas-head" aria-hidden>
+                  <span />
+                  <span>{t.quotaMin}</span>
+                  <span>{t.quotaMax}</span>
+                </div>
+                {CHIPS.filter((k) => opts[k]).map((k) => {
+                  const quota = opts.classLimits[k];
+                  return (
+                    <div key={k} className="lk-quota-row">
+                      <span className="lk-quota-name">{t[k]}</span>
+                      <input
+                        className="lk-len-num lk-quota-num"
+                        type="number"
+                        inputMode="numeric"
+                        min={QUOTA_MIN}
+                        max={QUOTA_MAX}
+                        placeholder="0"
+                        aria-label={`${t[k]} ${t.quotaMin}`}
+                        value={quota.min === 0 ? '' : String(quota.min)}
+                        onChange={(e) => setQuota(k, 'min', e.target.value)}
+                      />
+                      <input
+                        className="lk-len-num lk-quota-num"
+                        type="number"
+                        inputMode="numeric"
+                        min={QUOTA_MIN}
+                        max={QUOTA_MAX}
+                        placeholder={t.quotaAuto}
+                        aria-label={`${t[k]} ${t.quotaMax}`}
+                        value={quota.max === null ? '' : String(quota.max)}
+                        onChange={(e) => setQuota(k, 'max', e.target.value)}
+                      />
+                    </div>
+                  );
+                })}
+                {activeQuotaCount > 0 && (
+                  <button type="button" className="lk-retry lk-quotas-reset" onClick={resetQuotas}>
+                    {t.quotaReset}
+                  </button>
+                )}
+              </div>
+            </details>
           </>
         ) : (
           <>

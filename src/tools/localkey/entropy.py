@@ -114,6 +114,17 @@ def strength_label(bits: float) -> str:
     return "kuat"
 
 
+def report_count(size: int, length: int, count: int) -> EntropyReport:
+    free = size**length
+    if not 1 <= count <= free:
+        raise ValueError("Ruang keluaran tidak valid")
+    baseline = math.log2(free)
+    final = math.log2(count)
+    return EntropyReport(
+        "random", count, baseline, baseline - final, 0.0, final, count / free
+    )
+
+
 def report(
     mode: str, size: int, required: list[int], length: int, case: bool
 ) -> EntropyReport:
